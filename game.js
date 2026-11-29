@@ -10,10 +10,38 @@ let clockT=0,lastTs=0;
 const V3=()=>new THREE.Vector3();
 
 /* ---------- 保存 ---------- */
-const LSK='zenkoku_choko_v1';
-function loadZ(){ try{ return JSON.parse(localStorage.getItem(LSK)||'{}'); }catch(e){ return {}; } }
-function saveZ(z){ try{ localStorage.setItem(LSK,JSON.stringify(z)); }catch(e){} }
-let zukanData=loadZ();
+const LSK='zenkoku_choko_v1'; // キーは変更しない: 公開後のアップデートでも図鑑データがそのまま引き継がれる
+const SAVE_VER=2;
+function migrateSave(raw){
+  // v1: 図鑑 {種ID:{n,max,maxW}} がそのまま入っていた形式。v2: {v,zukan,log}
+  const out={v:SAVE_VER,zukan:{},log:[]};
+  if(!raw||typeof raw!=='object') return out;
+  if(raw.v>=2&&raw.zukan&&typeof raw.zukan==='object'){ Object.assign(out,raw); out.v=Math.max(SAVE_VER,raw.v); if(!Array.isArray(out.log)) out.log=[]; return out; }
+  for(const k of Object.keys(raw)){ const r=raw[k]; if(r&&typeof r==='object'&&('n' in r||'max' in r)) out.zukan[k]={n:+r.n||0,max:+r.max||0,maxW:+r.maxW||0}; }
+  return out;
+}
+function loadSave(){
+  let txt=null; try{ txt=localStorage.getItem(LSK); }catch(e){}
+  let raw=null; try{ raw=txt?JSON.parse(txt):null; }catch(e){ try{ localStorage.setItem(LSK+'_corrupt_'+Date.now(),txt); }catch(e2){} }
+  const s=migrateSave(raw);
+  if(raw&&!(raw.v>=2)){ try{ localStorage.setItem(LSK+'_backup_v1',txt); }catch(e){} } // 旧形式は一度だけ退避しておく
+  return s;
+}
+let SAVE=loadSave();
+function persist(){ try{ localStorage.setItem(LSK,JSON.stringify(SAVE)); }catch(e){} }
+function saveZ(){ persist(); }
+let zukanData=SAVE.zukan; let lastCatch=null;
+function exportSave(){
+  const blob=new Blob([JSON.stringify({app:'zenkoku-choko',...SAVE,exportedAt:new Date().toISOString()},null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='zenkoku-choko-save.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+}
+function importSave(file){
+  const fr=new FileReader(); fr.onload=()=>{ try{ const inc=migrateSave(JSON.parse(fr.result)); let n=0;
+    for(const k of Object.keys(inc.zukan)){ const r=inc.zukan[k], c=zukanData[k]; if(!c){ zukanData[k]=r; n++; } else { c.n=Math.max(c.n,r.n); c.max=Math.max(c.max,r.max); c.maxW=Math.max(c.maxW,r.maxW); } }
+    const seen=new Set(SAVE.log.map(l=>l.t+':'+l.id)); for(const l of inc.log) if(!seen.has(l.t+':'+l.id)) SAVE.log.push(l); SAVE.log.sort((x,y)=>x.t-y.t); SAVE.log=SAVE.log.slice(-300);
+    persist(); buildZukan(); alert('データを読み込みました(新しく見つかった魚: '+n+'種)'); }catch(e){ alert('読み込めませんでした: ファイルの形式が違います'); } };
+  fr.readAsText(file);
+}
 
 /* ---------- 音 ---------- */
 const Snd={ctx:null,on:true,master:null,drag:null,dragG:null,
@@ -408,7 +436,9 @@ function updateLandAnim(dt){
 }
 function onCaught(rec){
   const z=zukanData[rec.sp.id]||{n:0,max:0,maxW:0}; const isNew=!zukanData[rec.sp.id]; const rec2=rec.L>z.max;
-  z.n+=rec.qty; z.max=Math.max(z.max,rec.L); z.maxW=Math.max(z.maxW,rec.W); zukanData[rec.sp.id]=z; saveZ(zukanData);
+  z.n+=rec.qty; z.max=Math.max(z.max,rec.L); z.maxW=Math.max(z.maxW,rec.W); zukanData[rec.sp.id]=z;
+  lastCatch={rec,pref:curPref().n,spot:curSpot().n,month:cfg.month,tod:cfg.tod,t:Date.now()};
+  SAVE.log.push({id:rec.sp.id,L:+rec.L.toFixed(1),W:+rec.W.toFixed(3),q:rec.qty,pref:lastCatch.pref,spot:lastCatch.spot,m:cfg.month,tod:cfg.tod,t:lastCatch.t}); if(SAVE.log.length>300) SAVE.log=SAVE.log.slice(-300); persist();
   $('h-count').textContent=String(sim.stats.caught); $('h-last').textContent=`${rec.name} ${rec.L.toFixed(1)}cm`;
   removeFish(); show('g-fight',false); clearMsg(); show('hud',false);
   mode='catch'; if(document.pointerLockElement) document.exitPointerLock();
@@ -419,6 +449,30 @@ function onCaught(rec){
   const M={net:'タモ入れ',lift:'抜き上げ',surf:'ずり上げ',hand:'手繰り寄せ'}; $('c-meta').textContent=`${M[rec.method]||''} ・ ${cfg.month}月 ${TODS[cfg.tod].n} ・ ${curSpot().n}`; $('c-txt').textContent=rec.sp.txt;
   showPhotoFish(rec.sp,rec.L,{shiftX:0,shiftZ:.2}); Snd.good();
 }
+function makeShareCanvas(){
+  const c=document.createElement('canvas'); c.width=1200; c.height=630; const x=c.getContext('2d'); const lc=lastCatch; if(!lc) return null;
+  renderer.render(photoScene,photoCam); const src=renderer.domElement; const sw=src.width, sh=src.height;
+  const k=Math.max(1200/sw,630/sh), dw=sw*k, dh=sh*k; x.drawImage(src,(1200-dw)/2,(630-dh)/2,dw,dh);
+  const gr=x.createLinearGradient(0,380,0,630); gr.addColorStop(0,'rgba(8,16,28,0)'); gr.addColorStop(1,'rgba(8,16,28,.88)'); x.fillStyle=gr; x.fillRect(0,380,1200,250);
+  const gt=x.createLinearGradient(0,0,0,110); gt.addColorStop(0,'rgba(8,16,28,.7)'); gt.addColorStop(1,'rgba(8,16,28,0)'); x.fillStyle=gt; x.fillRect(0,0,1200,110);
+  const r=lc.rec, wt=r.W<1?Math.round(r.W*1000)+'g':r.W.toFixed(2)+'kg';
+  x.fillStyle='#f4efe3'; x.textBaseline='alphabetic'; x.font='700 64px "Shippori Mincho","Hiragino Mincho ProN",serif'; x.fillText(r.name,48,545);
+  const nw=x.measureText(r.name).width; x.font='600 40px "Zen Kaku Gothic New","Hiragino Sans",sans-serif'; x.fillStyle='#ffd27a'; x.fillText(r.L.toFixed(1)+' cm  /  '+wt+(r.qty>1?'  ×'+r.qty:''),48+nw+28,545);
+  x.fillStyle='#cfd8e6'; x.font='500 28px "Zen Kaku Gothic New","Hiragino Sans",sans-serif'; x.fillText(lc.pref+' '+lc.spot+' ・ '+lc.month+'月 '+TODS[lc.tod].n,48,596);
+  x.fillStyle='#f4efe3'; x.font='700 34px "Shippori Mincho",serif'; x.textAlign='right'; x.fillText('全国釣行',1152,66); x.textAlign='left';
+  return c;
+}
+function shareText(){ const lc=lastCatch, r=lc.rec; return `${lc.pref}・${lc.spot}で${r.name} ${r.L.toFixed(1)}cm を釣った! (${lc.month}月 ${TODS[lc.tod].n}) #全国釣行`; }
+function canvasBlob(c){ return new Promise(res=>c.toBlob(b=>res(b),'image/png')); }
+async function doShare(){
+  if(!lastCatch) return; const c=makeShareCanvas(); const text=shareText(); const url=location.href.split('#')[0];
+  let blob=null; try{ blob=c&&await canvasBlob(c); }catch(e){}
+  try{ if(blob&&navigator.canShare){ const f=new File([blob],'zenkoku-choko.png',{type:'image/png'}); if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],text,url}); return; } }
+    if(navigator.share){ await navigator.share({text,url}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  doShareX();
+}
+function doShareX(){ if(!lastCatch) return; window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText())+'&url='+encodeURIComponent(location.href.split('#')[0]),'_blank','noopener'); }
+async function doSaveImage(){ const c=makeShareCanvas(); if(!c) return; const blob=await canvasBlob(c); if(!blob) return; const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='zenkoku-choko-'+lastCatch.rec.sp.id+'.png'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
 function closeCatch(){ if(mode!=='catch') return; clearMsg(); show('g-fight',false); show('g-bite',false); show('catch',false); show('hud',true); mode='game'; sim.finish(); prevState='ready'; canvasFocus(); }
 
 /* ---------- ゲーム更新 ---------- */
@@ -453,27 +507,28 @@ function stepLine(dt,tip,end,st){
   const tgt=dist*(1+slack)+(st==='ready'||st==='charging'?.08:0);
   if(st==='ready') S.len=tgt; else if(tgt>S.len||st==='flying') S.len=Math.max(S.len,tgt); else S.len+=(tgt-S.len)*Math.min(1,dt*(sim.retSpeed>.3?6:1.2));
   S.len=Math.max(S.len,dist*1.0004);
-  // 余った糸の長さから放物線のたるみ量を求める(L ≒ D + 8s²/(3D))
-  const extra=Math.max(0,S.len-dist), D=Math.max(dist,.4); const sagT=Math.sqrt(3*D*extra/8);
-  S.sag+=(sagT-S.sag)*Math.min(1,dt*(sagT>S.sag?3:7));
-  const hz=Math.hypot(dx,dz)||1, nx=-dz/hz, nz=dx/hz;
   const wE=world.waveH(end.x,end.z,clockT), endUnder=end.y<wE-.05;
-  const meander=Math.min(1.6,.07*extra);
+  // 水中に入る場合: 空中部分(竿先〜入水点)だけたるむ。水中は入水点からルアーへ直線
+  let u0=1;
+  if(endUnder){ const wTip=world.waveH(tip.x,tip.z,clockT); u0=clamp((tip.y-(wTip+.03))/Math.max(1e-4,tip.y-end.y),.02,.995); }
+  const airLen=dist*u0;
+  // 余った糸の長さ→放物線のたるみ量(L ≒ D + 8s²/(3D))。水中は直線なので、余りは空中側にだけ割り当てる
+  const extra=Math.max(0,S.len-dist), D=Math.max(airLen,.4); const sagT=Math.sqrt(3*D*extra/8);
+  S.sag+=(sagT-S.sag)*Math.min(1,dt*(sagT>S.sag?3:7));
+  const hz=Math.hypot(dx,dz)||1, nx=-dz/hz, nz=dx/hz, meander=Math.min(1.6,.07*extra);
   for(let i=0;i<LN;i++){
-    const u=i/(LN-1); let x=tip.x+dx*u, z=tip.z+dz*u, y=tip.y+dy*u-4*S.sag*u*(1-u);
-    if(i>0&&i<LN-1){
+    const u=i/(LN-1); let x=tip.x+dx*u, z=tip.z+dz*u, yl=tip.y+dy*u, y=yl;
+    if(u<u0){ const s=u/u0; y=yl-4*S.sag*s*(1-s); }
+    if(i>0&&i<LN-1&&u<u0){
       const fl=Math.max(world.ground(x,z),world.waveH(x,z,clockT))+.025;
-      const yl=tip.y+dy*u;
-      if(y<fl&&(!endUnder||yl>fl)){ // 水面・地面に乗る
-        const w=clamp((fl-y)/.6,0,1), m=meander*w*Math.sin(Math.PI*u)*Math.sin(u*6.5+clockT*.18+S.ph);
-        x+=nx*m; z+=nz*m; y=Math.max(fl,Math.max(world.ground(x,z),world.waveH(x,z,clockT))+.025);
-      }
+      if(y<fl){ const w=clamp((fl-y)/.6,0,1), m=meander*w*Math.sin(Math.PI*u/u0)*Math.sin(u*6.5+clockT*.18+S.ph); x+=nx*m; z+=nz*m; y=Math.max(fl,Math.max(world.ground(x,z),world.waveH(x,z,clockT))+.025); }
     }
     S.x[i]=x; S.y[i]=y; S.z[i]=z;
   }
-  // 着水点などの折れ角を丸める
-  for(let pass=0;pass<3;pass++) for(let i=1;i<LN-1;i++){ S.y[i]=.25*S.y[i-1]+.5*S.y[i]+.25*S.y[i+1]; S.x[i]=.25*S.x[i-1]+.5*S.x[i]+.25*S.x[i+1]; S.z[i]=.25*S.z[i-1]+.5*S.z[i]+.25*S.z[i+1]; }
-  for(let i=1;i<LN-1;i++){ if(endUnder&&S.y[i]<wE) continue; const fl=Math.max(world.ground(S.x[i],S.z[i]),world.waveH(S.x[i],S.z[i],clockT))+.025; if(S.y[i]<fl&&!(endUnder&&i>LN*.8)) S.y[i]=fl; }
+  // 入水点付近の折れ角を少し丸める(水中側は直線を保つ)
+  const iE=Math.floor(u0*(LN-1));
+  for(let pass=0;pass<3;pass++) for(let i=1;i<LN-1;i++){ if(endUnder&&i>iE-1) continue; S.y[i]=.25*S.y[i-1]+.5*S.y[i]+.25*S.y[i+1]; S.x[i]=.25*S.x[i-1]+.5*S.x[i]+.25*S.x[i+1]; S.z[i]=.25*S.z[i-1]+.5*S.z[i]+.25*S.z[i+1]; }
+  for(let i=1;i<LN-1;i++){ if(endUnder&&i>=iE) continue; const fl=Math.max(world.ground(S.x[i],S.z[i]),world.waveH(S.x[i],S.z[i],clockT))+.025; if(S.y[i]<fl) S.y[i]=fl; }
   return S;
 }
 function updateGame(dt){
@@ -590,6 +645,7 @@ function boot(){
   $('btn-play').onclick=()=>{ Snd.init(); toSetup(); };
   $('btn-zukan').onclick=()=>toZukan(); $('z-close').onclick=()=>toTitle();
   $('btn-back-title').onclick=()=>toTitle(); $('btn-start').onclick=()=>{ if(curSpot()) startGame(); };
+  $('c-share').onclick=doShare; $('c-x').onclick=doShareX; $('c-save').onclick=doSaveImage; $('z-export').onclick=exportSave; $('z-import').onchange=e=>{ const f=e.target.files[0]; if(f) importSave(f); e.target.value=''; };
   $('c-next').onclick=closeCatch; $('c-change').onclick=()=>{ closeCatch(); toSetup(); };
   $('p-resume').onclick=()=>{ togglePause(); tryLock(); }; $('p-change').onclick=()=>{ savePos(); paused=false; started=false; show('pause',false); toSetup(); };
   $('p-sound').onclick=()=>{ Snd.setOn(!Snd.on); $('p-sound').textContent='音: '+(Snd.on?'オン':'オフ'); };

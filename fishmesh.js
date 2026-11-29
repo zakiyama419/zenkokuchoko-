@@ -74,10 +74,18 @@ function skinTexture(sp){
     } else if(kind==='lat'){
       g.strokeStyle=col; g.globalAlpha=.8; g.lineWidth=2; g.beginPath(); g.moveTo(.2*W,.34*H);
       g.bezierCurveTo(.4*W,.32*H,.6*W,.4*H,.98*W,.46*H); g.stroke(); g.globalAlpha=1;
+    } else if(kind==='scute'){
+      g.fillStyle=col; g.globalAlpha=.85;
+      for(let k=0;k<16;k++){ const u=.46+k*.032, y=(.34+.12*((u-.2)/.78)-.02*Math.sin(((u-.2)/.78)*Math.PI))*H; g.beginPath(); g.moveTo(u*W-2,y-.045*H); g.lineTo(u*W+2.2,y); g.lineTo(u*W-2,y+.045*H); g.closePath(); g.fill(); }
+      g.globalAlpha=1;
     } else if(kind==='gill'){
       g.fillStyle=col; g.globalAlpha=.85; g.beginPath(); g.ellipse(.205*W,.4*H,.012*W,.012*W*ry,0,0,6.3); g.fill();
       g.globalAlpha=.3; g.fillRect(.19*W,.02*H,2,.9*H); g.globalAlpha=1;
     }
+  }
+  if(!A.flat&&lk.b!=='ribbon'){ // 口の切れ込み
+    const mk=lk.mouth||1; g.strokeStyle='rgba(28,14,14,.6)'; g.lineWidth=1.8; g.beginPath(); g.moveTo(.003*W,.57*H); g.quadraticCurveTo(.03*W*mk,.63*H,(.04+.032*mk)*W,.6*H); g.stroke();
+    if(!(lk.pat||[]).some(p=>p[0]==='gill')&&lk.b!=='eel'){ g.strokeStyle='rgba(20,20,20,.28)'; g.lineWidth=2; g.beginPath(); g.moveTo(.19*W,.06*H); g.quadraticCurveTo(.222*W,.42*H,.19*W,.82*H); g.stroke(); }
   }
   // 頭部の陰影
   const hg=g.createLinearGradient(0,0,.26*W,0); hg.addColorStop(0,'rgba(0,0,0,.28)'); hg.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=hg; g.fillRect(0,0,.26*W,H*.7);
@@ -154,6 +162,9 @@ function createFish(sp,Lcm,opts){
     }
   }
   finSegs(lk.dorsal,true); finSegs(lk.anal,false);
+  if(lk.finlets&&!A.flat){ const [t0,t1,n,fh]=lk.finlets; for(const top of [true,false]){ for(let k=0;k<n;k++){ const a=t0+(t1-t0)*k/n, b=t0+(t1-t0)*(k+.8)/n, sg=top?1:-1; const hy=(t)=>halfH(t)*(top?A.dz:(2-A.dz));
+      addFin(polyGeo([[X(a),sg*hy(a)*.97],[X(a+(b-a)*.3),sg*(hy(a)+fh*L)],[X(b),sg*hy(b)*.97]]),finMat(),true); } } }
+  if(lk.spine&&!A.flat){ const [t,h]=lk.spine, hy=halfH(t)*A.dz; addFin(polyGeo([[X(t),hy*.97],[X(t+.006),hy+h*L],[X(t+.026),hy*.98]]),finMat(),true); }
   if(lk.adip){ const t=0.78,hy=halfH(t)*A.dz; addFin(polyGeo([[X(t),hy*.95],[X(t+.04),hy+.02*L],[X(t+.055),hy*.9]]),finMat(),true); }
   // 尾びれ
   { const [type,sz,tcol]=lk.tail||['fork',.2]; const th=sz*L/2, tl=th*1.1, ph=Math.max(halfH(1)*A.dz,0.004*L), x0=X(1)-0.01*L;
@@ -185,10 +196,16 @@ function createFish(sp,Lcm,opts){
     e.position.set(ex,ey,ez); p.position.set(ex,ey,ez+sd*er*.55); p.scale.set(1,1,.6);
     if(A.flat){ if(sd<0) { e.visible=false; p.visible=false; } else { e.position.set(ex,ey+er*.4,halfW(eyeT)*.28); p.position.set(ex,ey+er*1.0,halfW(eyeT)*.28); } }
     grp.add(e); grp.add(p);
+    if(!sil&&(!A.flat||sd>0)){ const hl=new THREE.Mesh(new THREE.SphereGeometry(er*.2,8,6),new THREE.MeshBasicMaterial({color:0xffffff})); hl.position.set(p.position.x+er*.18,p.position.y+er*.3,p.position.z+(A.flat?er*.25:sd*er*.2)); grp.add(hl); }
+  }
+  if(A.flat){ // ヒラメ・カレイは両目が体の片側に寄る
+    const t2=eyeT+.028, x2=X(t2), y2=halfH(t2)*.9+er*.5, z2=halfW(t2)*.6;
+    const e2=new THREE.Mesh(new THREE.SphereGeometry(er,16,12),eyeMat), p2=new THREE.Mesh(new THREE.SphereGeometry(er*.62,12,10),pupMat);
+    e2.position.set(x2,y2,z2); p2.position.set(x2,y2+er*.6,z2); p2.scale.set(1,.6,1); grp.add(e2); grp.add(p2);
   }
   // 口(下あごを少し)
-  const mm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:hexMix(lk.col[2],'#a05050',.35),roughness:.5});
-  if(!A.flat&&lk.b!=='ribbon'){ const jaw=new THREE.Mesh(new THREE.SphereGeometry(er*.9,10,8),mm); jaw.scale.set(1.6,.45,.9); jaw.position.set(X(0)+er*.8,-halfH(.04)*.35,0); grp.add(jaw); }
+  const mm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:hexMix(lk.col[2],lk.col[1],.35),roughness:.45,metalness:.1});
+  if(!A.flat&&lk.b!=='ribbon'){ const jaw=new THREE.Mesh(new THREE.SphereGeometry(er*.9,10,8),mm); jaw.scale.set(1.25*(lk.mouth||1),.4,.8); jaw.position.set(X(0)+er*.55,-halfH(.04)*.4,0); grp.add(jaw); }
   // ひげ
   if(lk.barbel){ const bm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:lk.col[1],roughness:.7});
     const nb=sp.id==='namazu'?2:2; for(let k=0;k<nb;k++) for(const sd of [1,-1]){

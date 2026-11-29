@@ -143,6 +143,8 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
 #c-new{display:inline-block;background:var(--shu);color:#fff;font-size:.78rem;font-weight:700;padding:.1rem .6rem;border-radius:2px;letter-spacing:.14em;vertical-align:middle;margin-left:.8rem}
 #c-meta{margin-top:.6rem;color:var(--paper-dim);font-size:.82rem}
 #catch .acts{display:flex;flex-direction:column;gap:.6rem}
+#catch .share{display:flex;gap:.5rem}#catch .share .btn{flex:1;padding:.5rem .4rem}
+.zdata{display:flex;flex-direction:column;gap:.4rem;margin-top:.8rem}.zdata label{cursor:pointer;text-align:center}
 
 /* ---- 図鑑 ---- */
 #zukan{background:linear-gradient(90deg,rgba(11,22,38,.96) 0,rgba(11,22,38,.9) 360px,rgba(11,22,38,0) 62%);display:grid;grid-template-columns:360px 1fr;overflow:hidden}
@@ -238,11 +240,12 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
   <div><h2><span id="c-name"></span><span id="c-new" class="hidden">自己記録</span></h2><div class="sci" id="c-sci"></div>
     <div class="nums"><div>全長<b id="c-size"></b></div><div>重さ<b id="c-weight"></b></div><div id="c-qty-w" class="hidden">匹数<b id="c-qty"></b></div></div>
     <div id="c-meta"></div><p class="txt" id="c-txt"></p></div>
-  <div class="acts"><button class="btn" id="c-next">釣りを続ける <kbd>Enter</kbd></button><button class="btn ghost" id="c-change">釣り場を変える</button></div>
+  <div class="acts"><button class="btn" id="c-next">釣りを続ける <kbd>Enter</kbd></button><button class="btn ghost" id="c-change">釣り場を変える</button>
+    <div class="share"><button class="btn ghost sm" id="c-share">共有</button><button class="btn ghost sm" id="c-x">Xに投稿</button><button class="btn ghost sm" id="c-save">画像を保存</button></div></div>
 </div></div>
 
 <div id="zukan" class="screen hidden">
-  <div id="z-side"><h2>魚類図鑑</h2><div id="z-count"></div><div id="z-list"></div><button class="btn ghost sm" id="z-close" style="margin-top:.8rem">閉じる</button></div>
+  <div id="z-side"><h2>魚類図鑑</h2><div id="z-count"></div><div id="z-list"></div><div class="zdata"><button class="btn ghost sm" id="z-export">データを書き出す</button><label class="btn ghost sm" for="z-import">データを読み込む</label><input type="file" id="z-import" accept="application/json,.json" hidden></div><button class="btn ghost sm" id="z-close" style="margin-top:.8rem">閉じる</button></div>
   <div id="z-info"></div>
 </div>
 
