@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全国釣行</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 世界観: 藍染の夜明け前。浮きの朱だけが赤い。 レイアウト: 3D全面+重ねるカード */
+:root{
+  --ai-900:#0b1626; --ai-800:#102238; --ai-700:#17304d; --ai-500:#2f5a86;
+  --paper:#f2ecde; --paper-dim:#b9b4a6; --shu:#e0452a; --moss:#8fb58a; --gold:#d7b25a;
+  --line:rgba(242,236,222,.16);
+  --serif:'Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif;
+  --sans:'Zen Kaku Gothic New','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--ai-900);color:var(--paper);font-family:var(--sans);overflow:hidden}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.screen{position:fixed;inset:0;overflow:auto}
+.btn{background:var(--shu);border:0;color:#fff;font-weight:700;padding:.85rem 1.6rem;border-radius:3px;letter-spacing:.08em;font-size:1rem;box-shadow:0 2px 0 #8d2512}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;border:1px solid var(--line);box-shadow:none;color:var(--paper)}
+.btn.ghost:hover{border-color:var(--paper-dim)}
+.btn.sm{padding:.5rem 1rem;font-size:.9rem}
+
+/* ---- タイトル ---- */
+#title{display:flex;align-items:center;padding:4vh 6vw;background:linear-gradient(90deg,rgba(11,22,38,.96) 0,rgba(11,22,38,.55) 48%,rgba(11,22,38,0) 78%)}
+#title .vt{writing-mode:vertical-rl;font-family:var(--serif);font-weight:800;font-size:clamp(3.4rem,10vw,8rem);letter-spacing:.14em;line-height:1;margin:0 3rem 0 0;position:relative;text-shadow:0 4px 30px rgba(0,0,0,.5)}
+#title .vt::after{content:"";position:absolute;top:-.1em;right:-.55em;width:.34em;height:.34em;border-radius:50%;background:var(--shu);box-shadow:0 0 0 .05em var(--ai-900),0 0 30px rgba(224,69,42,.6)}
+#title .lead{max-width:30rem}
+#title h2{font-family:var(--serif);font-weight:500;font-size:1.25rem;margin:0 0 1rem;letter-spacing:.1em;color:var(--paper)}
+#title p{color:var(--paper-dim);line-height:1.85;margin:0 0 1.6rem;font-size:.98rem}
+#title .row{display:flex;gap:.8rem;flex-wrap:wrap}
+#title .stats{margin-top:2rem;display:flex;gap:2rem;font-family:var(--serif);color:var(--paper-dim);font-size:.85rem;letter-spacing:.08em}
+#title .stats b{display:block;font-size:1.9rem;color:var(--paper);font-weight:700}
+#fishname{position:fixed;right:5vw;bottom:5vh;text-align:right;font-family:var(--serif);color:var(--paper-dim);letter-spacing:.1em;pointer-events:none}
+#fishname b{display:block;font-size:1.6rem;color:var(--paper);font-weight:700}
+#fishname i{font-size:.8rem}
+
+/* ---- セットアップ ---- */
+#setup{background:radial-gradient(1200px 600px at 80% -10%,#1d3a5c 0,transparent 60%),var(--ai-900)}
+#setup .wrap{max-width:1240px;margin:0 auto;padding:2.4rem 1.4rem 4rem;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:2.4rem;align-items:start}
+@media (max-width:980px){#setup .wrap{grid-template-columns:1fr}}
+#setup header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:1rem}
+#setup header h1{font-family:var(--serif);font-size:1.9rem;margin:0;letter-spacing:.14em;font-weight:800}
+#setup header span{color:var(--paper-dim);font-size:.9rem}
+.sec{border-top:1px solid var(--line);padding:1.5rem 0 1.6rem}
+.sec:first-of-type{border-top:0}
+.sec h3{font-family:var(--serif);font-weight:700;font-size:1.25rem;margin:0 0 .3rem;letter-spacing:.1em;display:flex;align-items:center;gap:.7rem}
+.sec h3 .no{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;border:1px solid var(--shu);color:var(--shu);font-size:.9rem;font-family:var(--sans)}
+.sec .sub{color:var(--paper-dim);font-size:.88rem;margin:0 0 1rem}
+.region{margin:.6rem 0}
+.region h4{margin:.2rem 0 .4rem;font-size:.78rem;letter-spacing:.2em;color:var(--paper-dim);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.chip{background:rgba(255,255,255,.04);border:1px solid var(--line);padding:.38rem .8rem;border-radius:2px;font-size:.92rem}
+.chip:hover{border-color:var(--paper-dim)}
+.chip[aria-pressed=true]{background:var(--paper);color:var(--ai-900);border-color:var(--paper);font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.7rem}
+.card{text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:3px;padding:.8rem .9rem;display:flex;flex-direction:column;gap:.25rem;min-height:5.2rem}
+.card:hover{border-color:var(--paper-dim)}
+.card[aria-pressed=true]{border-color:var(--shu);background:rgba(224,69,42,.12);box-shadow:inset 3px 0 0 var(--shu)}
+.card .t{font-weight:700;font-size:.98rem}
+.card .d{color:var(--paper-dim);font-size:.8rem;line-height:1.5}
+.tag{display:inline-block;font-size:.7rem;padding:.05rem .45rem;border:1px solid var(--line);border-radius:2px;color:var(--paper-dim);margin-right:.35rem;font-weight:500}
+.tag.f{border-color:#5aa89a;color:#8fd0c4}
+.tag.s{border-color:#5a8fc8;color:#9cc2ee}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:.3rem}
+@media (max-width:640px){.months{grid-template-columns:repeat(6,1fr)}}
+.months .chip{padding:.5rem 0;text-align:center}
+.readout{margin-top:.9rem;display:flex;gap:1.6rem;flex-wrap:wrap;font-family:var(--serif);color:var(--paper-dim);font-size:.9rem}
+.readout b{color:var(--paper);font-size:1.3rem;font-weight:700;margin-left:.3rem}
+.rigs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.6rem}
+.sublabel{font-size:.8rem;color:var(--paper-dim);margin:1rem 0 .4rem;letter-spacing:.1em}
+.warn{margin-top:.8rem;color:var(--gold);font-size:.86rem;line-height:1.6}
+
+/* ---- 右パネル(釣果予報) ---- */
+#side{position:sticky;top:1rem;background:linear-gradient(180deg,rgba(23,48,77,.85),rgba(16,34,56,.9));border:1px solid var(--line);border-radius:4px;padding:1.2rem 1.2rem 1.3rem}
+#side h3{font-family:var(--serif);margin:0 0 .2rem;font-size:1.1rem;letter-spacing:.12em}
+#sum-text{color:var(--paper-dim);font-size:.85rem;line-height:1.7;margin:.2rem 0 1rem;min-height:3.4rem}
+#forecast{list-style:none;margin:0 0 1.1rem;padding:0;display:grid;gap:.45rem}
+#forecast li{display:grid;grid-template-columns:7.4rem 1fr;align-items:center;gap:.6rem;font-size:.86rem}
+#forecast .bar{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+#forecast .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--moss),var(--gold))}
+#forecast .none{grid-template-columns:1fr;color:var(--paper-dim)}
+#side .btn{width:100%}
+#side .keys{margin-top:1rem;font-size:.76rem;color:var(--paper-dim);line-height:1.8}
+
+/* ---- HUD ---- */
+#hud{position:fixed;inset:0;pointer-events:none;font-family:var(--sans)}
+#hud .card2{background:rgba(11,22,38,.62);border:1px solid var(--line);border-radius:3px;backdrop-filter:blur(3px)}
+#h-info{position:absolute;top:14px;left:14px;padding:.6rem .9rem;min-width:220px}
+#h-spot{font-family:var(--serif);font-weight:700;font-size:1.05rem;letter-spacing:.06em}
+#h-sub{font-size:.8rem;color:var(--paper-dim);margin-top:.15rem;line-height:1.6}
+#h-creel{position:absolute;top:14px;right:14px;padding:.5rem .9rem;text-align:right;font-size:.82rem;color:var(--paper-dim)}
+#h-creel b{font-family:var(--serif);font-size:1.5rem;color:var(--paper);margin-left:.3rem}
+#h-last{display:block;color:var(--paper);margin-top:.1rem}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+#h-msg{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;font-family:var(--serif);font-weight:800;font-size:clamp(1.6rem,4vw,3rem);letter-spacing:.12em;text-shadow:0 2px 14px rgba(0,0,0,.6);opacity:0;white-space:nowrap}
+#h-msg.show{animation:pop 1.6s ease-out forwards}
+#h-msg.good{color:#bfe9b0}#h-msg.warn{color:var(--gold)}#h-msg.bad{color:#ff8e78}#h-msg.hit{color:#fff;font-size:clamp(2.6rem,7vw,5.2rem);text-shadow:0 0 30px var(--shu),0 2px 14px rgba(0,0,0,.6)}
+@keyframes pop{0%{opacity:0;transform:translateX(-50%) scale(.8)}12%{opacity:1;transform:translateX(-50%) scale(1.06)}22%{transform:translateX(-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(1)}}
+#h-prompt{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);padding:.45rem 1.1rem;font-size:.95rem;letter-spacing:.06em;white-space:nowrap}
+#h-hint{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);font-size:.88rem;color:var(--gold);text-shadow:0 1px 8px #000;white-space:nowrap}
+#g-cast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(520px,80vw);padding:.5rem .8rem}
+.meter{position:relative;height:14px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--moss),var(--gold) 70%,var(--shu));width:0}
+.meter .mark{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.85}
+.mlabel{display:flex;justify-content:space-between;font-size:.74rem;color:var(--paper-dim);margin-top:.25rem}
+#g-fight{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:230px;padding:.8rem .9rem;display:grid;gap:.7rem}
+#g-fight .row .meter{height:12px}
+#g-fight .name{font-family:var(--serif);font-weight:700;letter-spacing:.06em;font-size:1rem}
+#g-fight .lbl{display:flex;justify-content:space-between;font-size:.78rem;color:var(--paper-dim);margin-bottom:.2rem}
+#g-fight .lbl b{color:var(--paper);font-weight:700}
+#g-tension i{background:linear-gradient(90deg,#78b27a,#d7b25a 60%,#e0452a 90%)}
+#g-stam i{background:linear-gradient(90deg,#5aa0d8,#9cd0f0)}
+#g-bite{position:absolute;left:50%;top:38%;transform:translateX(-50%);width:260px}
+#g-bite .meter{height:10px}#g-bite i{background:var(--shu)}
+#h-help{position:absolute;left:14px;bottom:14px;padding:.7rem .9rem;font-size:.78rem;line-height:1.85;color:var(--paper-dim);max-width:340px}
+#h-help b{color:var(--paper);font-weight:700;display:inline-block;min-width:4.6em}
+kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:2px;padding:0 .35rem}
+#h-tag{position:absolute;right:14px;bottom:14px;font-size:.75rem;color:var(--paper-dim);padding:.3rem .6rem}
+#h-start{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;background:rgba(11,22,38,.55)}
+#h-start div{text-align:center;font-family:var(--serif);font-size:1.3rem;letter-spacing:.1em}
+#h-start small{display:block;margin-top:.6rem;font-family:var(--sans);font-size:.85rem;color:var(--paper-dim);letter-spacing:.04em}
+
+/* ---- 釣果 ---- */
+.overlay{position:fixed;inset:0;display:grid;align-items:end;justify-items:stretch;background:linear-gradient(180deg,rgba(11,22,38,0) 40%,rgba(11,22,38,.88) 100%)}
+#catch .panel{width:min(980px,94vw);margin:0 auto 4vh;display:grid;grid-template-columns:1fr auto;gap:1.2rem 2rem;align-items:end}
+#catch h2{font-family:var(--serif);font-weight:800;font-size:clamp(2rem,5vw,3.4rem);margin:0;letter-spacing:.1em;line-height:1.1}
+#catch .sci{font-style:italic;color:var(--paper-dim);font-size:.9rem;margin:.2rem 0 .8rem}
+#catch .txt{color:var(--paper);opacity:.9;line-height:1.8;max-width:34rem;font-size:.95rem}
+#catch .nums{display:flex;gap:1.6rem;font-family:var(--serif);margin-top:.6rem}
+#catch .nums div{font-size:.8rem;color:var(--paper-dim);letter-spacing:.1em}
+#catch .nums b{display:block;font-size:2.2rem;color:var(--paper);font-weight:700;letter-spacing:0}
+#catch .nums b small{font-size:1rem;margin-left:.15em;color:var(--paper-dim)}
+#c-new{display:inline-block;background:var(--shu);color:#fff;font-size:.78rem;font-weight:700;padding:.1rem .6rem;border-radius:2px;letter-spacing:.14em;vertical-align:middle;margin-left:.8rem}
+#c-meta{margin-top:.6rem;color:var(--paper-dim);font-size:.82rem}
+#catch .acts{display:flex;flex-direction:column;gap:.6rem}
+
+/* ---- 図鑑 ---- */
+#zukan{background:linear-gradient(90deg,rgba(11,22,38,.96) 0,rgba(11,22,38,.9) 360px,rgba(11,22,38,0) 62%);display:grid;grid-template-columns:360px 1fr;overflow:hidden}
+#z-side{display:flex;flex-direction:column;min-height:0;padding:1.2rem 1rem 1rem 1.4rem}
+#z-side h2{font-family:var(--serif);margin:0 0 .2rem;letter-spacing:.14em;font-size:1.4rem}
+#z-count{color:var(--paper-dim);font-size:.85rem;margin-bottom:.8rem}
+#z-list{overflow:auto;flex:1;display:grid;gap:.25rem;align-content:start;padding-right:.4rem}
+#z-list button{display:flex;justify-content:space-between;text-align:left;background:transparent;border:1px solid transparent;border-bottom:1px solid var(--line);padding:.45rem .5rem;font-size:.92rem}
+#z-list button:hover{background:rgba(255,255,255,.05)}
+#z-list button[aria-pressed=true]{background:rgba(224,69,42,.14);border-color:var(--shu)}
+#z-list .q{color:var(--paper-dim);font-size:.78rem}
+#z-info{position:absolute;right:4vw;bottom:5vh;max-width:30rem;text-align:left}
+#z-info h3{font-family:var(--serif);font-size:2.2rem;margin:0;letter-spacing:.1em}
+#z-info .sci{font-style:italic;color:var(--paper-dim);margin:.2rem 0 .7rem;font-size:.9rem}
+#z-info p{line-height:1.8;color:var(--paper);opacity:.9;margin:0 0 .6rem;font-size:.95rem}
+#z-close{margin-top:.8rem}
+
+/* ---- ポーズ ---- */
+#pause{background:rgba(11,22,38,.78);align-items:center;justify-items:center}
+#pause .box{background:var(--ai-800);border:1px solid var(--line);padding:2rem 2.4rem;border-radius:4px;display:grid;gap:.7rem;min-width:300px}
+#pause h2{font-family:var(--serif);margin:0 0 .4rem;letter-spacing:.14em;text-align:center}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--ai-900);font-family:var(--serif);letter-spacing:.2em;z-index:50}
+@media (prefers-reduced-motion:reduce){#h-msg.show{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+
+<div id="title" class="screen">
+  <h1 class="vt">全国釣行</h1>
+  <div class="lead">
+    <h2>47都道府県の水辺へ、一投ずつ。</h2>
+    <p>堤防、浜、磯、漁港、河口、渓流。釣り場と月、時間帯、リールと仕掛けを決めて、一人称で歩き、投げ、巻き、アワセ、タモで掬う。水温と潮と季節が、釣れる魚を決める。</p>
+    <div class="row"><button class="btn" id="btn-play">釣行を計画する</button><button class="btn ghost" id="btn-zukan">魚類図鑑</button></div>
+    <div class="stats"><div><b id="st-pref">47</b>都道府県</div><div><b id="st-spot">0</b>釣り場</div><div><b id="st-sp">0</b>魚種</div></div>
+  </div>
+</div>
+<div id="fishname"><b id="fn-n"></b><i id="fn-s"></i></div>
+
+<div id="setup" class="screen hidden">
+  <div class="wrap">
+    <header><h1>釣行計画</h1><span><button class="btn ghost sm" id="btn-back-title">タイトルへ</button></span></header>
+    <main>
+      <section class="sec"><h3><span class="no">1</span>都道府県</h3><p class="sub">海のない県は、湖と川が釣り場になる。</p><div id="pref-groups"></div></section>
+      <section class="sec"><h3><span class="no">2</span>釣り場</h3><p class="sub" id="spot-sub">先に都道府県を選んでください。</p><div class="cards" id="spot-list"></div></section>
+      <section class="sec"><h3><span class="no">3</span>月と時間帯</h3><p class="sub">水温は月で変わり、魚の活性は朝夕まずめや夜で変わる。</p>
+        <div class="months" id="month-row"></div>
+        <div class="sublabel">時間帯</div><div class="chips" id="tod-row"></div>
+        <div class="readout"><span>水温<b id="r-temp">--</b>℃</span><span id="r-note"></span></div></section>
+      <section class="sec"><h3><span class="no">4</span>リール</h3><p class="sub">投げやすさか、巻き上げの力か。</p><div class="cards" id="reel-row"></div></section>
+      <section class="sec"><h3><span class="no">5</span>仕掛け</h3><p class="sub">狙う魚に合った仕掛けを。エサ系は待ち、ルアー系は巻きで誘う。</p>
+        <div class="rigs" id="rig-grid"></div>
+        <div class="sublabel">リグの重さ(軽いほど飛ばない・重いほどよく飛ぶ)</div><div class="chips" id="wt-row"></div>
+        <div class="sublabel">道糸(太いほど切れにくいが、小型魚は食いが落ちる)</div><div class="chips" id="line-row"></div>
+        <div class="sublabel" id="bait-label">エサ</div><div class="chips" id="bait-row"></div>
+        <div class="sublabel">針の大きさ(魚の口に合わないと掛かりにくい・バレやすい)</div><div class="chips" id="hook-row"></div>
+        <div class="sublabel">ハリス/リーダー(太いほど切れにくいが、警戒心の高い魚には見切られる)</div><div class="chips" id="leader-row"></div>
+        <div class="warn" id="warn"></div></section>
+    </main>
+    <aside id="side">
+      <h3>釣果予報</h3>
+      <p id="sum-text">条件を選ぶと、この設定で期待できる魚が表示されます。</p>
+      <div id="rig-diagram"></div>
+      <ul id="forecast"></ul>
+      <button class="btn" id="btn-start" disabled>釣り場へ向かう</button>
+      <div class="keys"><kbd>W A S D</kbd>歩く　<kbd>Space</kbd>長押しでキャスト<br><kbd>←</kbd><kbd>→</kbd>交互に押して巻く　<kbd>↑</kbd>アワセ<br>PCのキーボードで遊びます</div>
+    </aside>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="cross"></div>
+  <div id="h-info" class="card2"><div id="h-spot"></div><div id="h-sub"></div></div>
+  <div id="h-creel" class="card2">釣果<b id="h-count">0</b><span id="h-last"></span></div>
+  <div id="h-msg"></div>
+  <div id="g-bite" class="hidden"><div class="meter"><i id="g-bite-i"></i></div></div>
+  <div id="h-hint"></div>
+  <div id="h-prompt" class="card2"></div>
+  <div id="g-cast" class="card2 hidden"><div class="meter"><i id="g-cast-i"></i><span class="mark" style="left:82%"></span></div><div class="mlabel"><span>弱</span><span id="g-cast-d">0 m</span><span>強</span></div></div>
+  <div id="g-fight" class="card2 hidden">
+    <div class="name" id="f-name">ヒット!</div>
+    <div class="row"><div class="lbl"><span>テンション</span><b id="f-t">0%</b></div><div class="meter" id="g-tension"><i></i><span class="mark" id="f-drag" style="left:30%"></span></div></div>
+    <div class="row"><div class="lbl"><span>魚の体力</span><b id="f-s">100%</b></div><div class="meter" id="g-stam"><i></i></div></div>
+    <div class="lbl"><span>距離</span><b id="f-d">0 m</b></div>
+    <div class="lbl"><span>ドラグ <kbd>[</kbd><kbd>]</kbd></span><b id="f-dr">30%</b></div>
+  </div>
+  <div id="h-help" class="card2"></div>
+  <div id="h-tag">H: 操作説明　M: 音　Esc: メニュー</div>
+  <div id="h-start"><div>クリックして釣り開始<small>画面をクリックすると視点がマウスに追従します(Escで解除)</small></div></div>
+</div>
+
+<div id="catch" class="overlay hidden"><div class="panel">
+  <div><h2><span id="c-name"></span><span id="c-new" class="hidden">自己記録</span></h2><div class="sci" id="c-sci"></div>
+    <div class="nums"><div>全長<b id="c-size"></b></div><div>重さ<b id="c-weight"></b></div><div id="c-qty-w" class="hidden">匹数<b id="c-qty"></b></div></div>
+    <div id="c-meta"></div><p class="txt" id="c-txt"></p></div>
+  <div class="acts"><button class="btn" id="c-next">釣りを続ける <kbd>Enter</kbd></button><button class="btn ghost" id="c-change">釣り場を変える</button></div>
+</div></div>
+
+<div id="zukan" class="screen hidden">
+  <div id="z-side"><h2>魚類図鑑</h2><div id="z-count"></div><div id="z-list"></div><button class="btn ghost sm" id="z-close" style="margin-top:.8rem">閉じる</button></div>
+  <div id="z-info"></div>
+</div>
+
+<div id="pause" class="overlay hidden"><div class="box"><h2>一休み</h2>
+  <button class="btn" id="p-resume">釣りに戻る</button><button class="btn ghost" id="p-sound">音: オン</button><button class="btn ghost" id="p-change">釣り場を変える</button></div></div>
+<div id="loading">準備中…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script>
+<script src="sim.js"></script>
+<script src="fishmesh.js"></script>
+<script src="geo.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
