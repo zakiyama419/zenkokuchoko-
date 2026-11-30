@@ -110,10 +110,10 @@ function buildWorld(scene,spot,month,tod){
   W.sunDir=sunDir;
   // ---- 空 ----
   { const g=new THREE.SphereGeometry(2400,40,20); const p=g.attributes.position, cols=[]; const top=new THREE.Color(pal.top),hor=new THREE.Color(pal.hor),glow=new THREE.Color(pal.glow),c=new THREE.Color();
-    for(let i=0;i<p.count;i++){ const v=new THREE.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize(); const h=clamp(v.y,0,1); c.copy(hor).lerp(top,Math.pow(h,.5)); const gl=Math.pow(Math.max(0,v.dot(sunDir)),10); c.r+=glow.r*gl*.55; c.g+=glow.g*gl*.55; c.b+=glow.b*gl*.55; if(v.y<0) c.copy(hor).multiplyScalar(.8); cols.push(c.r,c.g,c.b); }
+    for(let i=0;i<p.count;i++){ const v=new THREE.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize(); const h=clamp(v.y,0,1); c.copy(hor).lerp(top,Math.pow(h,.5)); const dd=Math.max(0,v.dot(sunDir)), gl=Math.pow(dd,60)*.5+Math.pow(dd,8)*.22; c.r+=glow.r*gl; c.g+=glow.g*gl; c.b+=glow.b*gl; if(v.y<0) c.copy(hor).multiplyScalar(.8); cols.push(c.r,c.g,c.b); }
     g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
     W.sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); W.sky.renderOrder=-10; scene.add(W.sky);
-    const sd=new THREE.Mesh(new THREE.CircleGeometry(tod===3?55:70,32),new THREE.MeshBasicMaterial({color:tod===3?0xf0f4ff:0xfff2c8,fog:false}));
+    const sd=new THREE.Mesh(new THREE.CircleGeometry(tod===3?30:24,32),new THREE.MeshBasicMaterial({color:tod===3?0xf0f4ff:0xfff2c8,fog:false}));
     sd.position.copy(sunDir.clone().multiplyScalar(2200)); sd.lookAt(0,0,0); W.sunDisc=sd; scene.add(sd);
     if(pal.stars>0){ const sp=[]; for(let i=0;i<600;i++){ const a=r()*Math.PI*2,e=Math.acos(1-r()*0.95); sp.push(Math.sin(e)*Math.cos(a)*2300,Math.cos(e)*2300,Math.sin(e)*Math.sin(a)*2300); }
       const sg=new THREE.BufferGeometry(); sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));

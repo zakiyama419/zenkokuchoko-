@@ -21,6 +21,14 @@
 html,body{height:100%;margin:0;background:var(--ai-900);color:var(--paper);font-family:var(--sans);overflow:hidden}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .hidden{display:none!important}
+#news{margin:1.4rem 0 .4rem;padding:.8rem 1rem;border:1px solid var(--line);border-left:3px solid var(--shu);border-radius:3px;background:rgba(8,16,36,.38);backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(0,0,0,.45);max-width:100%;box-sizing:border-box;position:relative;z-index:3}
+#news .nh{display:flex;align-items:center;gap:.7rem}#news .tag{background:var(--shu);color:#fff;font-size:.72rem;padding:.1rem .5rem;border-radius:2px}#news .nh b{font-size:.8rem;color:#b9c6dc;font-weight:500;flex:1}
+#news .nt{font-weight:700;font-size:1.05rem;margin:.6rem 0 .3rem;color:#fff}#news .nh .btn{background:var(--shu);border-color:var(--shu);color:#fff;opacity:1}#news ul{margin:.2rem 0 0;padding-left:1.1rem;font-size:.9rem;line-height:1.7;color:#eef2fa}
+#chlog{background:rgba(5,10,25,.88);z-index:60;display:flex;align-items:flex-start;justify-content:center}
+#chlog .cbox{width:min(720px,94vw);margin:5vh 0;background:var(--ai-800);border:1px solid var(--line);border-radius:4px;padding:1.4rem 1.8rem}
+#chlog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem}#chlog h2{margin:0}
+#chlog .ce{padding:.9rem 0;border-top:1px solid var(--line)}#chlog .ce h3{margin:0 0 .4rem;font-size:1rem}#chlog .ce h3 small{opacity:.6;font-weight:400;margin-right:.6rem}
+#chlog .ce ul{margin:0;padding-left:1.1rem;line-height:1.7;font-size:.9rem}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .screen{position:fixed;inset:0;overflow:auto}
@@ -34,7 +42,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #title{display:flex;align-items:center;padding:4vh 6vw;background:linear-gradient(90deg,rgba(11,22,38,.96) 0,rgba(11,22,38,.55) 48%,rgba(11,22,38,0) 78%)}
 #title .vt{writing-mode:vertical-rl;font-family:var(--serif);font-weight:800;font-size:clamp(3.4rem,10vw,8rem);letter-spacing:.14em;line-height:1;margin:0 3rem 0 0;position:relative;text-shadow:0 4px 30px rgba(0,0,0,.5)}
 #title .vt::after{content:"";position:absolute;top:-.1em;right:-.55em;width:.34em;height:.34em;border-radius:50%;background:var(--shu);box-shadow:0 0 0 .05em var(--ai-900),0 0 30px rgba(224,69,42,.6)}
-#title .lead{max-width:30rem}
+#title .lead{max-width:30rem;width:100%}
 #title h2{font-family:var(--serif);font-weight:500;font-size:1.25rem;margin:0 0 1rem;letter-spacing:.1em;color:var(--paper)}
 #title p{color:var(--paper-dim);line-height:1.85;margin:0 0 1.6rem;font-size:.98rem}
 #title .row{display:flex;gap:.8rem;flex-wrap:wrap}
@@ -47,6 +55,17 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* ---- セットアップ ---- */
 #setup{background:radial-gradient(1200px 600px at 80% -10%,#1d3a5c 0,transparent 60%),var(--ai-900)}
 #setup .wrap{max-width:1240px;margin:0 auto;padding:2.4rem 1.4rem 4rem;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:2.4rem;align-items:start}
+@media (max-width:760px){
+#title{flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:3vh 5vw 4vh;gap:.8rem;background:linear-gradient(180deg,rgba(11,22,38,.5) 0,rgba(11,22,38,.82) 38%,rgba(11,22,38,.96) 100%)}
+#title .vt{writing-mode:horizontal-tb;font-size:clamp(2.6rem,13vw,4rem);margin:0 0 0 0;letter-spacing:.1em}
+#title .vt::after{top:-.05em;right:-.5em}
+#title .lead{max-width:none;margin-top:22vh}
+#title h2{font-size:1.05rem}#title p{font-size:.9rem;line-height:1.75;margin-bottom:1.1rem}
+#title .row .btn{flex:1;min-width:8rem;padding:.8rem 1rem}
+#title .stats{gap:1.2rem;margin-top:1.2rem}#title .stats b{font-size:1.5rem}
+#news{margin:1rem 0 .2rem;padding:.7rem .8rem}#news .nh{flex-wrap:wrap;gap:.5rem}#news ul{font-size:.86rem}
+#chlog .cbox{padding:1rem 1.1rem;margin:2vh 0;width:96vw}
+}
 @media (max-width:980px){#setup .wrap{grid-template-columns:1fr}}
 #setup header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:1rem}
 #setup header h1{font-family:var(--serif);font-size:1.9rem;margin:0;letter-spacing:.14em;font-weight:800}
@@ -179,10 +198,13 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
     <h2>47都道府県の水辺へ、一投ずつ。</h2>
     <p>堤防、浜、磯、漁港、河口、渓流。釣り場と月、時間帯、リールと仕掛けを決めて、一人称で歩き、投げ、巻き、アワセ、タモで掬う。水温と潮と季節が、釣れる魚を決める。</p>
     <div class="row"><button class="btn" id="btn-play">釣行を計画する</button><button class="btn ghost" id="btn-zukan">魚類図鑑</button></div>
+    <div id="news"><div class="nh"><span class="tag">更新情報</span><b id="news-v"></b><button class="btn ghost sm" id="news-more">詳しく</button></div><div class="nt" id="news-t"></div><ul id="news-l"></ul></div>
     <div class="stats"><div><b id="st-pref">47</b>都道府県</div><div><b id="st-spot">0</b>釣り場</div><div><b id="st-sp">0</b>魚種</div></div>
   </div>
 </div>
 <div id="fishname"><b id="fn-n"></b><i id="fn-s"></i></div>
+
+<div id="chlog" class="screen hidden"><div class="cbox"><header><h2>更新履歴</h2><button class="btn ghost sm" id="chlog-close">閉じる</button></header><div id="chlog-body"></div></div></div>
 
 <div id="setup" class="screen hidden">
   <div class="wrap">
@@ -257,6 +279,7 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
 <script src="data.js"></script>
 <script src="sim.js"></script>
 <script src="fishmesh.js"></script>
+<script src="changelog.js"></script>
 <script src="geo.js"></script>
 <script src="world.js"></script>
 <script src="game.js"></script>

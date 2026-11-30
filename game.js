@@ -225,18 +225,33 @@ function buildRod(){
   if(cfg.reel==='spin'){ const sp=new THREE.Mesh(new THREE.CylinderGeometry(.034,.03,.05,16),metal); sp.position.y=-.03; reel.add(sp); const rot=new THREE.Mesh(new THREE.CylinderGeometry(.036,.036,.012,16),metal); rot.position.y=-.005; reel.add(rot); const leg=new THREE.Mesh(new THREE.BoxGeometry(.012,.04,.03),metal); leg.position.y=.0; reel.add(leg); }
   else { const bd=new THREE.Mesh(new THREE.BoxGeometry(.07,.05,.045),new THREE.MeshStandardMaterial({color:0x1a1a1e,roughness:.3,metalness:.6})); bd.position.y=.02; reel.add(bd); const sp=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.062,12),metal); sp.rotation.z=Math.PI/2; sp.position.y=.02; reel.add(sp); }
   // 手と腕(一人称): 指がグリップを握り込む形
-  const skin=new THREE.MeshStandardMaterial({color:0xdcae8e,roughness:.62}), sleeve=new THREE.MeshStandardMaterial({color:0x4a6a96,roughness:.85}), cuff=new THREE.MeshStandardMaterial({color:0x2f4566,roughness:.8});
+  const skin=new THREE.MeshStandardMaterial({color:0xe2b496,roughness:.52}), sleeve=new THREE.MeshStandardMaterial({color:0x4a6a96,roughness:.85}), cuff=new THREE.MeshStandardMaterial({color:0x2f4566,roughness:.8});
   const makeHand=(z,side,gr)=>{
     const h=new THREE.Group(); h.position.set(0,0,z); root.add(h); const R=gr+.0085;
-    const palm=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),skin); palm.scale.set(.034,.018,.047); palm.position.set(side*.004,gr+.014,.0); h.add(palm);
-    const flen=[1,1.08,1.04,.9];
-    for(let i=0;i<4;i++){ const f=new THREE.Mesh(new THREE.TorusGeometry(R,.0082,6,16,Math.PI*1.22*flen[i]),skin); f.rotation.z=Math.PI*.42; f.position.set(0,0,-.033+i*.0215); h.add(f);
-      const tipK=new THREE.Mesh(new THREE.SphereGeometry(.0082,8,6),skin); const ang=Math.PI*.42+Math.PI*1.22*flen[i]; tipK.position.set(Math.cos(ang)*R,Math.sin(ang)*R,-.033+i*.0215); h.add(tipK); }
-    const th=new THREE.Mesh(new THREE.CylinderGeometry(.0095,.0085,.06,8),skin); th.rotation.x=Math.PI/2; th.rotation.z=side*.5; th.position.set(side*-.016,gr+.021,-.045); h.add(th);
+    const V=(x,y,z)=>new THREE.Vector3(x,y,z), UP=V(0,1,0);
+    const limb=(p,q,r1,r2)=>{ const dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z, L=Math.hypot(dx,dy,dz)||.001; const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,L,9),skin); m.position.set(p.x+dx/2,p.y+dy/2,p.z+dz/2); m.quaternion.setFromUnitVectors(UP,new THREE.Vector3(dx/L,dy/L,dz/L)); h.add(m); return m; };
+    const ball=(p,r,sx,sy,sz,mat)=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),mat||skin); m.position.set(p.x,p.y,p.z); if(sx) m.scale.set(sx,sy,sz); h.add(m); return m; };
+    const nailM=new THREE.MeshStandardMaterial({color:0xf0cdbb,roughness:.35});
+    // 手のひら・甲
+    ball(V(side*.004,gr+.016,.0),1,1,1,1).scale.set(.033,.017,.046);
+    ball(V(side*.004,gr+.022,.0),1,1,1,1).scale.set(.03,.013,.042);
+    // 指: 付け根→第一関節→第二関節→指先 の3節で握り込む
+    const flen=[1,1.08,1.04,.88], rad=[.0088,.0092,.0088,.0078];
+    for(let i=0;i<4;i++){
+      const z=-.033+i*.0215, th0=Math.PI*.42, tot=Math.PI*1.22*flen[i];
+      const ang=f=>th0+tot*f, pt=(f,rr)=>V(Math.cos(ang(f))*(rr||R),Math.sin(ang(f))*(rr||R),z);
+      const P=[pt(0,R+.003),pt(.42),pt(.72),pt(1,R-.001)];
+      limb(P[0],P[1],rad[i],rad[i]*.92); limb(P[1],P[2],rad[i]*.92,rad[i]*.82); limb(P[2],P[3],rad[i]*.82,rad[i]*.7);
+      ball(P[0],rad[i]*1.12); ball(P[1],rad[i]*.95); ball(P[2],rad[i]*.85); ball(P[3],rad[i]*.72);
+      const n=ball(pt(.97,R+.003),.0058,1,.55,1.1,nailM); n.rotation.z=ang(.97)+Math.PI/2;
+    }
+    // 親指: 2節。グリップの手前側に沿わせる
+    { const tb=V(side*-.012,gr+.012,-.034), t1=V(side*-.02,gr+.024,-.052), t2=V(side*-.015,gr+.03,-.07);
+      limb(tb,t1,.0105,.0095); limb(t1,t2,.0095,.0082); ball(tb,.0108); ball(t1,.0098); ball(t2,.0086); const n=ball(V(t2.x,t2.y+.004,t2.z-.002),.0056,1,.5,1.1,nailM); n.rotation.x=-.4; }
     // 手首〜前腕(袖)
-    const dir=new THREE.Vector3(side*.3,-.22,.93).normalize(); const fl=.5;
-    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.027,.023,fl,10),sleeve); arm.position.set(side*.006,gr+.022,.075).addScaledVector(dir,fl/2+.012); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir); h.add(arm);
-    const cf=new THREE.Mesh(new THREE.CylinderGeometry(.0275,.0275,.03,10),cuff); cf.position.set(side*.006,gr+.022,.075).addScaledVector(dir,.03); cf.quaternion.copy(arm.quaternion); h.add(cf);
+    const dir=new THREE.Vector3(side*.3,-.22,.93).normalize(); const fl=.42;
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.03,.022,fl,12),sleeve); arm.position.set(side*.006,gr+.022,.075).addScaledVector(dir,fl/2+.012); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir); h.add(arm);
+    const cf=new THREE.Mesh(new THREE.CylinderGeometry(.0235,.0235,.034,12),cuff); cf.position.set(side*.006,gr+.022,.075).addScaledVector(dir,.03); cf.quaternion.copy(arm.quaternion); h.add(cf);
     return h; };
   makeHand(.2,1,.0175);   // 右手: 後ろのグリップ
   makeHand(-.09,-1,.012); // 左手: 前方(ブランクス)
@@ -256,14 +271,14 @@ function makeRigMesh(id){
     else { m=new THREE.Mesh(new THREE.CylinderGeometry(.008,.006,.05,6),M(baitCol,{roughness:.6})); m.rotation.z=.4; }
     m.position.set(x,y,z); parent.add(m); return m; };
   const sink=(parent,x,y,z,s)=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(.018*(s||1),8,6),M(0x666a70,{metalness:.8})); m.position.set(x,y,z); parent.add(m); return m; };
-  const branch=(parent,y,len,col,withBait)=>{ const c=new THREE.Mesh(new THREE.CylinderGeometry(.0025,.0025,len,3),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.7})); c.rotation.z=Math.PI/2; c.position.set(len/2,y,0); parent.add(c); hook(parent,len,y-.03*hs,0); if(withBait) bait(parent,len+.01,y-.07*hs,0); };
+  const branch=(parent,y,len,col,withBait,ang)=>{ const a=ang===undefined?Math.PI/2:ang, sa=Math.sin(a), ca=Math.cos(a), ex=len*sa, ey=y-len*ca; const c=new THREE.Mesh(new THREE.CylinderGeometry(.0025,.0025,Math.max(.001,len),3),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.7})); c.rotation.z=a; c.position.set(ex/2,(y+ey)/2,0); parent.add(c); hook(parent,ex,ey-.03*hs,0); if(withBait) bait(parent,ex+.01,ey-.07*hs,0); };
   if(id==='float'){ const b=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.22,10),M(0xe0452a)); b.position.y=.1; g.add(b); const t=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.2,6),M(0xf2ecde)); t.position.y=.3; g.add(t); const tip=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,.07,6),M(0xe0452a)); tip.position.y=.42; g.add(tip);
     ln.visible=true; sink(term,0,.45,0,.9); hook(term,0,-.03,0); bait(term,.005,-.09,0); }
   else if(id==='sabiki'){ ln.visible=true; const bk=new THREE.Mesh(new THREE.CylinderGeometry(.03,.025,.08,8),M(0xc97a4a)); bk.position.y=.05; term.add(bk); sink(term,0,-.05,0,1.4);
-    for(let i=0;i<6;i++){ branch(term,.22+i*.2,.1,0xf2a0b8,false); const sk=new THREE.Mesh(new THREE.ConeGeometry(.006,.05,4),M(0xf2a0b8)); sk.position.set(.105,.22+i*.2-.03,0); term.add(sk); } }
+    for(let i=0;i<6;i++){ const by=.22+i*.2; branch(term,by,.1,0xf2a0b8,false,.3); const sk=new THREE.Mesh(new THREE.ConeGeometry(.006,.05,4),M(0xf2a0b8)); sk.rotation.z=.3+Math.PI; sk.position.set(.1*Math.sin(.3)*.8,by-.1*Math.cos(.3)*.8-.02,0); term.add(sk); } }
   else if(id==='nage'||id==='bottom'){ ln.visible=true; const sw=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),M(0x666a70,{metalness:.8})); sw.scale.y=1.4; sw.position.y=-.03; term.add(sw);
     if(id==='nage'){ const arm=new THREE.Mesh(new THREE.CylinderGeometry(.003,.003,.3,4),M(0xcfd6dc,{metalness:.8})); arm.rotation.z=Math.PI/2; arm.position.set(.15,.28,0); term.add(arm); branch(term,.28,.0,0xffffff,false); const lead=new THREE.Mesh(new THREE.CylinderGeometry(.002,.002,.35,3),new THREE.MeshBasicMaterial({color:0x9fd0ff,transparent:true,opacity:.6})); lead.rotation.z=Math.PI/2; lead.position.set(.3+.17,.28,0); term.add(lead); hook(term,.65,.25,0); bait(term,.66,.2,0); }
-    else { branch(term,.35,.3,0x9fd0ff,true); branch(term,.7,.3,0x9fd0ff,true); } }
+    else { branch(term,.35,.3,0x9fd0ff,true,1.0); branch(term,.7,.3,0x9fd0ff,true,1.0); } }
   else if(id==='live'){ ln.visible=true; sink(term,0,.4,0,1.1); hook(term,0,.0,0);
     let f=null; try{ f=createFish(SP_BY_ID.aji,14,{}); f.rotation.y=Math.PI/2; f.scale.setScalar(1); f.position.set(.0,-.08,0); term.add(f); g.userData.fish=f; }catch(e){ const m=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),M(0x9ab0c0)); m.scale.z=2.2; term.add(m); } }
   else if(id==='popper'){ const b=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),M(lureCol)); b.scale.set(.8,.8,1.7); b.position.y=.02; g.add(b); const e=new THREE.Mesh(new THREE.SphereGeometry(.06,10,6),M(0xe86a2a)); e.scale.set(.75,.4,1.6); e.position.y=-.03; g.add(e); const th=new THREE.Mesh(new THREE.TorusGeometry(.03,.003,4,10),M(0xdddddd,{metalness:.9})); th.position.set(0,-.06,-.1); g.add(th); }
@@ -341,7 +356,7 @@ function startGame(){
   world=buildWorld(scene,spot,cfg.month,cfg.tod);
   buildRod(); setupRig();
   const wt=RIGS[cfg.rig].wt[cfg.wtIdx];
-  sim=new FishingSim({pref,spot,month:cfg.month,tod:cfg.tod,reel:cfg.reel,rig:cfg.rig,line:cfg.line,wt,bait:cfg.bait,color:cfg.color,hook:cfg.hook,leader:cfg.leader},{depth:world.depth});
+  sim=new FishingSim({pref,spot,month:cfg.month,tod:cfg.tod,reel:cfg.reel,rig:cfg.rig,line:cfg.line,wt,bait:cfg.bait,color:cfg.color,hook:cfg.hook,leader:cfg.leader},{depth:world.depth,flow:world.flow});
   P.x=world.spawn.x; P.z=world.spawn.z; P.yaw=world.spawn.yaw; P.pitch=.0; lsim=null;
   { const m=posMem[posKey()]; if(m&&isFinite(m.x)&&isFinite(m.z)&&world.walkable(m.x,m.z)){ P.x=m.x; P.z=m.z; P.yaw=m.yaw; P.pitch=m.pitch; } } aim.yaw=P.yaw; aim.pitch=.45; P.y=world.standHeight(P.x,P.z)+1.55;
   $('h-spot').textContent=`${pref.n}・${spot.n}`;
@@ -368,7 +383,7 @@ function handleEvents(){
       case 'hit': rod.hitK=1; Snd.ping(); msg('アタリ!!','hit','hit'); break;
       case 'spook': case 'miss': Snd.bad(); break;
       case 'swing': rod.swing=.35; break;
-      case 'twitch': rod.swing=.15; if(sim.rig) ripple(sim.rig.x,sim.rig.z,1,.9); break;
+      case 'twitch': rod.swing=.15; if(sim.rig){ const en=lsim&&lsim.entry; ripple(en?en.x:sim.rig.x,en?en.z:sim.rig.z,1,.9); } break;
       case 'msg': msg(e.m,e.lv); if(e.lv==='bad') Snd.bad(); if(e.lv==='good') Snd.good(); break;
       case 'hooked': makeFish(e.sp,e.L); show('g-fight',true); $('f-name').textContent='ヒット!'; msg('ヒット!','good'); Snd.good(); rod.swing=.5; break;
       case 'jump': fishState.jump=.85; break;
@@ -527,6 +542,7 @@ function stepLine(dt,tip,end,st){
   }
   // 入水点付近の折れ角を少し丸める(水中側は直線を保つ)
   const iE=Math.floor(u0*(LN-1));
+  S.entry=endUnder?{x:S.x[Math.min(LN-1,iE)],z:S.z[Math.min(LN-1,iE)]}:null;
   for(let pass=0;pass<3;pass++) for(let i=1;i<LN-1;i++){ if(endUnder&&i>iE-1) continue; S.y[i]=.25*S.y[i-1]+.5*S.y[i]+.25*S.y[i+1]; S.x[i]=.25*S.x[i-1]+.5*S.x[i]+.25*S.x[i+1]; S.z[i]=.25*S.z[i-1]+.5*S.z[i]+.25*S.z[i+1]; }
   for(let i=1;i<LN-1;i++){ if(endUnder&&i>=iE) continue; const fl=Math.max(world.ground(S.x[i],S.z[i]),world.waveH(S.x[i],S.z[i],clockT))+.025; if(S.y[i]<fl) S.y[i]=fl; }
   return S;
@@ -577,9 +593,7 @@ function updateVisuals(dt,tipW){
     if(st==='flying'){ y=rg.y; } else if(rg.onLand){ y=world.ground(rg.x,rg.z)+.05; } else { onSurface=true; y=wy; }
     // 沈下・タナ
     const rid=cfg.rig, hanging=['float','sabiki','live','nage','bottom'].includes(rid), dep=Math.max(.3,world.depth(rg.x,rg.z)); let dT=0;
-    if(!rg.onLand&&st!=='flying'){ const sunk=rg.age*SINK_RATE[rid];
-      if(TANA_RIGS.includes(rid)) dT=Math.min(sim.tanaEff,sunk); else if(rid==='popper') dT=0; else if(rid==='minnow') dT=Math.min(.35,sunk);
-      else { dT=Math.min(dep*.9,sunk); if(rid==='jig'||rid==='worm'||rid==='spoon') dT=Math.max(.3,dT*(1-Math.min(.55,sim.retSpeed*.22))); } }
+    if(!rg.onLand&&st!=='flying'){ dT=Math.min(dep*.95,rg.d||0); }
     rigMesh.userData.d=(rigMesh.userData.d||0)+(dT-(rigMesh.userData.d||0))*Math.min(1,dt*6);
     if(rigMesh.userData.setDepth) rigMesh.userData.setDepth(hanging?rigMesh.userData.d:0);
     let off=(!hanging&&rid!=='popper'&&!rg.onLand&&st!=='flying')?-rigMesh.userData.d:0;
@@ -596,7 +610,7 @@ function updateVisuals(dt,tipW){
   lineObj.material.opacity=.55+.4*clamp((sim.tensionPct||0)/60,0,1);
   lineAttr.needsUpdate=true; lineObj.visible=st!=='done';
   // 着水予測マーカー
-  if(st==='charging'){ const d=sim.predict(sim.power,aim.pitch-.33); const mx=P.x-Math.sin(aim.yaw)*d, mz=P.z-Math.cos(aim.yaw)*d; const dep=world.depth(mx,mz); marker.visible=true; marker.position.set(mx,world.waveH(mx,mz,clockT)+.08,mz); const sc=.7+d*.03; marker.scale.set(sc,sc,sc); marker.material.color.setHex(dep>.15?0xffffff:0xff8e78);
+  if(st==='charging'){ const lp=sim.predictLanding(sim.power,aim.pitch-.33,aim.yaw,P.x,P.z,tipW.y); const d=lp.d, mx=lp.x, mz=lp.z; const dep=world.depth(mx,mz); marker.visible=true; marker.position.set(mx,world.waveH(mx,mz,clockT)+.08,mz); const sc=.7+d*.03; marker.scale.set(sc,sc,sc); marker.material.color.setHex(dep>.15?0xffffff:0xff8e78);
     $('g-cast-d').textContent=Math.round(d)+' m'; $('g-cast-i').style.width=(sim.power*100)+'%'; }
   else marker.visible=false;
   // 波紋
@@ -623,7 +637,7 @@ function updateHUD(dt){
     $('g-tension').firstElementChild.style.width=tp+'%'; $('f-t').textContent=Math.round(tp)+'%'; $('g-stam').firstElementChild.style.width=(f.stam*100)+'%'; $('f-s').textContent=Math.round(f.stam*100)+'%'; $('f-d').textContent=f.dist.toFixed(1)+' m';
     $('f-drag').style.left=(sim.dragPct*sim.lineEff/(sim.lineEff)*100)+'%'; $('f-dr').textContent=Math.round(sim.dragPct*100)+'%';
     $('f-name').textContent=f.dist<10?(f.sp.n+'?'):'ヒット!'; if(f.dist<10) $('f-name').textContent=fishName(f.sp,f.L,sim.spot.z)+'  '+Math.round(f.L)+'cm'; }
-  hudT-=dt; if(hudT<=0){ hudT=.5; const T=waterTemp(sim.pref,sim.spot,cfg.month); $('h-sub').innerHTML=`${cfg.month}月 ${TODS[cfg.tod].n} ／ 水温 ${T}℃<br>${sim.tide.label} ／ ${REELS[cfg.reel].n.replace('リール','')}・${RIGS[cfg.rig].n}<br>${cfg.reel&&RIGS[cfg.rig].kind==='lure'?LURE_COLORS[cfg.color].n.split('(')[0]+' ':(BAITS[cfg.bait]||{n:''}).n+' '}針${HOOKS[cfg.hook].n.split(' ')[1]} ハリス${LEADERS[cfg.leader].n.split(' ')[0]}${TANA_RIGS.includes(cfg.rig)?'<br>タナ '+sim.tana.toFixed(1)+'m ／ 水深 '+Math.max(0,world.depth(sim.rig?sim.rig.x:P.x,sim.rig?sim.rig.z:P.z)).toFixed(1)+'m'+(sim.sinking?'(沈下中…)':''):''}`; }
+  hudT-=dt; if(hudT<=0){ hudT=.5; const T=waterTemp(sim.pref,sim.spot,cfg.month); $('h-sub').innerHTML=`${cfg.month}月 ${TODS[cfg.tod].n} ／ 水温 ${T}℃<br>${sim.tide.label} ／ 風 ${sim.wind.spd.toFixed(1)}m/s ／ ${REELS[cfg.reel].n.replace('リール','')}・${RIGS[cfg.rig].n}<br>${cfg.reel&&RIGS[cfg.rig].kind==='lure'?LURE_COLORS[cfg.color].n.split('(')[0]+' ':(BAITS[cfg.bait]||{n:''}).n+' '}針${HOOKS[cfg.hook].n.split(' ')[1]} ハリス${LEADERS[cfg.leader].n.split(' ')[0]}${TANA_RIGS.includes(cfg.rig)?'<br>タナ '+sim.tana.toFixed(1)+'m ／ 水深 '+Math.max(0,world.depth(sim.rig?sim.rig.x:P.x,sim.rig?sim.rig.z:P.z)).toFixed(1)+'m'+(sim.sinking?'(沈下中…)':''):''}`; }
 }
 function renderGame(){ renderer.render(scene,camera); }
 
@@ -643,6 +657,9 @@ function boot(){
   try{ initThree(); }catch(err){ $('loading').textContent='WebGLを初期化できませんでした: '+err.message; return; }
   $('st-spot').textContent=PREFS.reduce((a,p)=>a+p.spots.length,0); $('st-sp').textContent=SPECIES.length;
   $('btn-play').onclick=()=>{ Snd.init(); toSetup(); };
+  try{ const L=window.CHANGELOG||[], c=L[0]; if(c){ $('news-v').textContent=c.v; $('news-t').textContent=c.title; $('news-l').innerHTML=(c.hl||c.items.slice(0,3)).map(s=>'<li>'+s+'</li>').join('');
+    $('news-more').onclick=()=>{ $('chlog-body').innerHTML=L.map(e=>'<div class="ce"><h3><small>'+e.v+'</small>'+e.title+'</h3><ul>'+e.items.map(s=>'<li>'+s+'</li>').join('')+'</ul></div>').join(''); $('chlog').classList.remove('hidden'); };
+    $('chlog-close').onclick=()=>$('chlog').classList.add('hidden'); } else $('news').classList.add('hidden'); }catch(e){}
   $('btn-zukan').onclick=()=>toZukan(); $('z-close').onclick=()=>toTitle();
   $('btn-back-title').onclick=()=>toTitle(); $('btn-start').onclick=()=>{ if(curSpot()) startGame(); };
   $('c-share').onclick=doShare; $('c-x').onclick=doShareX; $('c-save').onclick=doSaveImage; $('z-export').onclick=exportSave; $('z-import').onchange=e=>{ const f=e.target.files[0]; if(f) importSave(f); e.target.value=''; };

@@ -352,7 +352,7 @@ function tideInfo(clock){
   const flow=Math.abs(Math.sin(ph));
   const rising=Math.sin(ph)<0;
   let label=flow<0.25?(lvl>0?'満潮(潮止まり)':'干潮(潮止まり)'):(rising?'上げ潮':'下げ潮');
-  return {lvl,flow,label,act:0.7+0.55*flow};
+  return {lvl,flow,rising,label,act:0.7+0.55*flow};
 }
 // 設定時点で狙えそうな魚(上位)
 function forecast(pref,spot,month,tod,rig,line,o){

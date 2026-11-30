@@ -3,6 +3,10 @@
 if(typeof module!=='undefined') Object.assign(globalThis,require('./data.js'));
 (function(root){
 
+const G0=9.8;
+function layerOfD(rig,d,dep){ if(rig==='nage'||rig==='bottom') return 'b'; if(rig==='popper') return 's'; const f=dep>0?d/dep:.5; return f<.3?'s':f<.72?'m':'b'; }
+function hashU(str){ let x=2166136261; for(let i=0;i<str.length;i++){ x^=str.charCodeAt(i); x=Math.imul(x,16777619); } return (x>>>0)/4294967296; }
+
 class FishingSim{
   constructor(cfg,env){
     this.cfg=cfg; this.env=env; this.pref=cfg.pref; this.spot=cfg.spot;
@@ -10,7 +14,40 @@ class FishingSim{
     this.bait=cfg.bait||DEFAULT_BAIT[cfg.rig]; this.color=cfg.color||'natural'; this.hookIdx=cfg.hook===undefined?1:cfg.hook; this.leader=cfg.leader===undefined?(RIGS[cfg.rig].kind==='lure'?(cfg.rig==='popper'?3:2):1):cfg.leader;
     this.tana=TANA_DEFAULT[cfg.rig]||0; this.tanaEff=this.tana; this.sinking=false;
     this.dragPct=0.3; this.clock=0; this.events=[]; this.stats={caught:0,lost:0};
-    this.tide=tideInfo(0); this.reset();
+    this.tide=tideInfo(0);
+    // 風: 釣り場・月・時間帯ごとに決まる(川や港は弱く、堤防・磯・浜は強い)
+    const hs=hashU(this.spot.n+':'+cfg.month+':'+cfg.tod), baseW={j:4,h:2.5,b:4.5,i:5,e:2.5,r:.8}[this.spot.t]||3;
+    const spd=cfg.wind!==undefined?cfg.wind:baseW*(0.25+1.5*hs), wd=hashU(this.spot.n+'#w')*Math.PI*2;
+    this.wind={spd,x:Math.cos(wd)*spd,z:Math.sin(wd)*spd};
+    this.curSign=hashU(this.spot.n+'#c')<.5?1:-1;
+    // 空気抵抗係数(軽いルアーほど風や空気抵抗の影響を受ける)
+    this.dragK=.0042*Math.pow(20/Math.max(4,this.wt),.5)*(this.rigDef.kind==='lure'?1:1.25);
+    this.reset();
+  }
+  /* 流れ(川・河口の流れ+海の潮流)[m/s] */
+  current(){ const f=(this.env&&this.env.flow)||[0,0]; let x=f[0]*.55, z=f[1]*.55;
+    if(this.spot.w!=='f'){ const c=.22*this.tide.flow*this.tide.act*(this.tide.rising?1:-1)*this.curSign; x+=c; }
+    return {x,z}; }
+  /* 空気抵抗・風を含む弾道を積分。着水点までの経路を返す */
+  flightPath(x0,z0,y0,dirx,dirz,el,v0,wind){
+    const dt=.02, k=this.dragK, w=wind?this.wind:{x:0,z:0}; const ce=Math.cos(el), se=Math.sin(el);
+    let x=x0,y=y0,z=z0, vx=v0*ce*dirx, vy=v0*se, vz=v0*ce*dirz; const path=[[x,y,z]]; let t=0;
+    while(t<12){ const rx=vx-w.x, rz=vz-w.z, rv=Math.hypot(rx,vy,rz); const ax=-k*rv*rx, ay=-G0-k*rv*vy, az=-k*rv*rz;
+      vx+=ax*dt; vy+=ay*dt; vz+=az*dt; const nx=x+vx*dt, ny=y+vy*dt, nz=z+vz*dt; t+=dt;
+      if(ny<=0){ const u=y/(y-ny||1e-9); path.push([x+(nx-x)*u,0,z+(nz-z)*u]); break; }
+      x=nx;y=ny;z=nz; path.push([x,y,z]); }
+    return {path,T:t};
+  }
+  /* 目標飛距離(無風)に合う初速を求める */
+  solveV0(target,el,y0){
+    let lo=4,hi=95; for(let i=0;i<22;i++){ const mid=(lo+hi)/2; const r=this.flightPath(0,0,y0,1,0,el,mid,false).path; const e=r[r.length-1]; if(e[0]<target) lo=mid; else hi=mid; }
+    return (lo+hi)/2;
+  }
+  /* 着水予測(風込み・ブレなし) */
+  predictLanding(p,pitch,yaw,px,pz,tipY){
+    const el=clamp(pitch,-.09,1.3), dist=this.predict(p,pitch), y0=Math.max(.6,tipY||2.5), dx=-Math.sin(yaw), dz=-Math.cos(yaw);
+    const v0=this.solveV0(dist,el,y0), r=this.flightPath(px,pz,y0,dx,dz,el,v0,true).path, e=r[r.length-1];
+    return {x:e[0],z:e[2],d:Math.hypot(e[0]-px,e[2]-pz)};
   }
   emit(t,o){ this.events.push(Object.assign({t},o||{})); }
   reset(){
@@ -58,12 +95,14 @@ class FishingSim{
     return (8+72*Math.pow(p,1.15))*castFactor(this.cfg.reel,this.wt)*this.line.cast*pf;
   }
   doCast(inp){
-    const p=this.power;
+    const p=this.power; this.tipH=Math.max(.6,inp.tipY||2.5);
     const dist=this.predict(p,inp.pitch);
     const sig=this.reel.acc*(p>0.92?2:1)*Math.PI/180*0.5;
     let rn=0; for(let i=0;i<4;i++)rn+=Math.random(); rn=(rn-2)/0.58;
-    const dir=inp.yaw+rn*sig;
-    this.cast={x0:inp.px,z0:inp.pz,y0:inp.tipY,dir,dist,T:0.7+dist*0.017,t:0,p,thumbT:0,early:0,pen:0,penS:1,dx:-Math.sin(dir),dz:-Math.cos(dir),backlash:false,checked:false};
+    const dir=inp.yaw+rn*sig, dx=-Math.sin(dir), dz=-Math.cos(dir);
+    const el=clamp(inp.pitch,-.09,1.3), v0=this.solveV0(dist,el,this.tipH);
+    const fp=this.flightPath(inp.px,inp.pz,this.tipH,dx,dz,el,v0,true);
+    this.cast={x0:inp.px,z0:inp.pz,y0:this.tipH,dir,dist,path:fp.path,T:Math.max(.6,fp.T),t:0,p,thumbT:0,early:0,pen:0,penS:1,dx,dz,backlash:false,checked:false};
     this.state='flying'; this.emit('cast',{power:p,dist});
     this.hint='';
   }
@@ -76,17 +115,16 @@ class FishingSim{
         if(needThumb('bait',this.wt,c.p)&&c.thumbT<0.22){ c.backlash=true; c.pen=0.6; c.penS=0.9; } }
     }
     const u=c.pen>0&&s>c.penS ? c.penS+(s-c.penS)*(1-c.pen) : s;
-    const x=c.x0+c.dx*c.dist*u, z=c.z0+c.dz*c.dist*u;
-    const H=2.2+c.dist*0.16;
-    const y=c.y0*(1-s)+H*4*s*(1-s)*0.5+0.0*s;
+    const P=c.path, fi=u*(P.length-1), i0=Math.min(P.length-1,Math.floor(fi)), i1=Math.min(P.length-1,i0+1), f=fi-i0;
+    const x=P[i0][0]+(P[i1][0]-P[i0][0])*f, y=P[i0][1]+(P[i1][1]-P[i0][1])*f, z=P[i0][2]+(P[i1][2]-P[i0][2])*f;
     this.rig={x,z,y,age:0,onLand:false};
     if(s>=1){
       const dep=this.env.depth(x,z);
       this.rig.y=0; this.rig.age=0;
       if(dep<0.15){ this.rig.onLand=true; this.emit('land',{x,z}); this.emit('msg',{m:'陸に落ちた! 巻き取ってやり直し',lv:'warn'}); }
       else { this.emit('splash',{x,z,big:c.p}); }
-      this.rig.depth=dep;
-      { const rg=this.cfg.rig; const tgt=TANA_RIGS.includes(rg)?Math.min(this.tana,Math.max(0.2,dep-0.3)):(rg==='popper'?0:(rg==='minnow'?0.3:dep*0.9)); this.rig.sinkT=tgt/SINK_RATE[rg]; }
+      this.rig.depth=dep; this.rig.d=0; this.rig.dep=dep; this.rig.onBottom=false;
+      this.rig.lineOut=Math.hypot(Math.hypot(x-inp.px,z-inp.pz),this.tipH)*1.025; // 繰り出した糸の長さ
       if(c.backlash){ this.state='backlash'; this.fix=0; this.emit('backlash'); this.emit('msg',{m:'バックラッシュ! Spaceを連打して解く',lv:'bad'}); }
       else this.state='water';
       this.waterT=0; this.cast=null;
@@ -96,23 +134,62 @@ class FishingSim{
   /* ---- 水中・アタリ ---- */
   tickWater(dt,inp){
     const rp=this.rig; if(!rp) return;
-    const px=inp.px,pz=inp.pz;
-    let dx=px-rp.x,dz=pz-rp.z; let dist=Math.hypot(dx,dz);
+    const px=inp.px,pz=inp.pz, rig=this.cfg.rig, tipH=Math.max(.6,inp.tipY||this.tipH||2.5); this.tipH=tipH;
     const reelV=this.reelRate*this.reel.perPress;
     this.retSpeed+=(reelV-this.retSpeed)*(1-Math.exp(-dt*4));
-    if(reelV>0.02&&dist>0.01){ const mv=Math.min(reelV*dt,dist); rp.x+=dx/dist*mv; rp.z+=dz/dist*mv; dist-=mv; }
-    rp.dist=dist;
     if(inp.spaceDown){ this.twitchAt=this.clock; this.emit('twitch'); }
-    if(dist<2.2&&reelV>0.02){ this.emit('retrieved'); this.toReady(); return; }
     if(inp.retrieve){ this.cancel(); return; }
-    if(rp.onLand) return;
+    if(rp.onLand){ // 陸に落ちた: 巻き取って回収
+      let dx=px-rp.x,dz=pz-rp.z; const dd=Math.hypot(dx,dz); if(reelV>0.02&&dd>0.01){ const mv=Math.min(reelV*dt,dd); rp.x+=dx/dd*mv; rp.z+=dz/dd*mv; }
+      rp.dist=Math.hypot(px-rp.x,pz-rp.z); if(rp.dist<2.2&&reelV>0.02){ this.emit('retrieved'); this.toReady(); } return; }
     rp.age+=dt; this.waterT+=dt;
-    const dep=Math.max(0.1,this.env.depth(rp.x,rp.z)); this.tanaEff=Math.min(this.tana,Math.max(0.3,dep-0.3));
-    this.sinking=rp.age<(rp.sinkT||0);
+    const wt=this.wt, refWt=(RIGS[rig].wt[1]||wt), sinkV=SINK_RATE[rig]*Math.sqrt(Math.max(.3,wt/refWt));
+    let dep=Math.max(.15,this.env.depth(rp.x,rp.z)); rp.dep=dep;
+    // --- 巻き取り: 糸を回収し、たるみ・水深に応じて引き寄せる ---
+    if(reelV>0.02) rp.lineOut=Math.max(1,rp.lineOut-reelV*dt);
+    // --- 潮流・風によるドリフト ---
+    const cur=this.current(), cs=Math.hypot(cur.x,cur.z);
+    let hold;
+    if(rig==='nage'||rig==='bottom') hold=rp.onBottom?clamp(wt/(15+90*cs),0,.95):.3;
+    else if(rig==='float') hold=0; else if(rig==='sabiki') hold=.2; else if(rig==='live') hold=.1; else hold=rp.onBottom?.6:.35;
+    const dk=(1-hold)*(rig==='float'?.85:.55);
+    let ddx=cur.x*dk*dt, ddz=cur.z*dk*dt;
+    if(rp.d<.6&&rig!=='bottom'&&rig!=='nage'){ ddx+=this.wind.x*.02*dt; ddz+=this.wind.z*.02*dt; } // 水面付近は風にも流される
+    rp.x+=ddx; rp.z+=ddz;
+    // --- 糸の長さによる拘束(振り子): 沈むほど/巻くほど手前に引かれる ---
+    let dx=px-rp.x, dz=pz-rp.z, dist=Math.hypot(dx,dz);
+    const eff=rp.lineOut*.985, hh=tipH+rp.d;
+    if(eff<hh){ rp.d=Math.max(0,eff-tipH); }
+    const maxH=Math.sqrt(Math.max(0,eff*eff-(tipH+rp.d)*(tipH+rp.d)));
+    if(dist>maxH&&dist>0.01){
+      const pull=dist-maxH;
+      if((rig==='float'||rig==='live')&&!(reelV>0.02)) rp.lineOut+=pull*.9; // ウキ釣りは糸を送り出して流す
+      else { rp.x+=dx/dist*pull; rp.z+=dz/dist*pull; dist=maxH; }
+    }
+    dx=px-rp.x; dz=pz-rp.z; dist=Math.hypot(dx,dz);
+    rp.dist=dist;
+    if(dist<2.2&&reelV>0.02){ this.emit('retrieved'); this.toReady(); return; }
+    dep=Math.max(.15,this.env.depth(rp.x,rp.z)); rp.dep=dep;
+    // --- 上下方向(沈下・タナ・底) ---
+    this.tanaEff=Math.min(this.tana,Math.max(0.3,dep-0.3));
+    if(TANA_RIGS.includes(rig)){
+      const tg=this.tanaEff; if(rp.d<tg) rp.d=Math.min(tg,rp.d+sinkV*dt); else rp.d=Math.max(tg,rp.d-1.2*dt);
+      this.sinking=rp.d<tg-.05; rp.onBottom=false;
+    } else if(rig==='nage'||rig==='bottom'){
+      const tg=dep*.92; if(rp.d<tg) rp.d=Math.min(tg,rp.d+sinkV*dt); else rp.d=tg;
+      rp.onBottom=rp.d>=tg-.03; this.sinking=!rp.onBottom;
+    } else {
+      const speed=this.retSpeed, Dh=Math.max(.5,dist), H=tipH+rp.d, sinA=H/Math.hypot(Dh,H);
+      if(rig==='popper'){ rp.d=0; }
+      else if(rig==='minnow'){ const tg=Math.min(.9*clamp(speed/1.3,0,1),dep-.2); rp.d+=(tg-rp.d)*(1-Math.exp(-dt*(tg>rp.d?1.4:.8))); }
+      else { const v=sinkV-(reelV>0.02?speed*sinA:0); rp.d=clamp(rp.d+v*dt,0,dep-.1); }
+      if(inp.spaceDown&&rig!=='popper'&&rig!=='minnow') rp.d=Math.max(0,rp.d-(rig==='jig'?1.1:.7)); // シャクリで持ち上げる
+      rp.onBottom=rig!=='popper'&&rig!=='minnow'&&rp.d>=dep-.13; this.sinking=rp.age<1.2;
+    }
     if(this.bite){ this.tickBite(dt,inp,dist); return; }
     if(inp.upDown) this.emit('swing');
     if(this.cooldown>0||rp.age<1.2||this.sinking) return;
-    const ws=calcWeights({pref:this.pref,spot:this.spot,month:this.cfg.month,tod:this.cfg.tod,rig:this.cfg.rig,line:this.cfg.line,dist,speed:this.retSpeed,twitchAge:this.clock-this.twitchAt,tide:this.tide.act,bait:this.bait,color:this.color,hook:this.hookIdx,leader:this.leader,layer:rigLayer(this.cfg.rig,this.tanaEff,dep,this.retSpeed)});
+    const ws=calcWeights({pref:this.pref,spot:this.spot,month:this.cfg.month,tod:this.cfg.tod,rig:this.cfg.rig,line:this.cfg.line,dist,speed:this.retSpeed,twitchAge:this.clock-this.twitchAt,tide:this.tide.act,bait:this.bait,color:this.color,hook:this.hookIdx,leader:this.leader,layer:layerOfD(this.cfg.rig,rp.d,dep)});
     let sum=0; for(const w of ws) sum+=w.h; this.lastTotal=sum;
     const rate=Math.min(0.5,0.06*Math.pow(sum,0.85));
     if(Math.random()<1-Math.exp(-rate*dt)) this.startBite(ws,sum,dist);
