@@ -672,6 +672,9 @@ function updateHUD(dt){
   else if(st==='fight') t=isTouch?'「巻く」連打　「アワセ」竿を立てる　「↓抑え」寝かせる　ドラグ±':'<kbd>←</kbd><kbd>→</kbd> 巻く　<kbd>↑</kbd> 竿を立てる　<kbd>↓</kbd> 寝かせる';
   else if(st==='landing') t=sim.landing.method==='net'?'タモ入れ中…':'取り込み中…';
   pr.innerHTML=t; pr.classList.toggle('hidden',!t);
+  if(isTouch){ const tc=$('t-cast'); let lb='投げる',sm='押す→離す',dim=false;
+    if(st==='backlash'){ lb='ほどく'; sm='連打!'; } else if(st==='water'){ lb='しゃくる'; sm='タップ'; } else if(st==='fight'||st==='landing'){ lb='—'; sm=''; dim=true; }
+    const key=lb+'|'+sm; if(tc.dataset.k!==key){ tc.dataset.k=key; tc.innerHTML=lb+(sm?'<small>'+sm+'</small>':''); tc.style.opacity=dim?.35:''; } }
   $('h-hint').textContent=(st==='fight'||st==='water')?sim.hint:'';
   const bt=$('g-bite'); const bb=sim.bite; if(st==='water'&&bb&&bb.stage==='hit'){ bt.classList.remove('hidden'); $('g-bite-i').style.width=Math.max(0,(1-bb.t/bb.win))*100+'%'; } else bt.classList.add('hidden');
   if(st==='fight'||st==='landing'){ const f=sim.fish; const tp=Math.min(100,sim.tensionPct);

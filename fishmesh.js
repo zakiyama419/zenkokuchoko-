@@ -194,16 +194,16 @@ function createFish(sp,Lcm,opts){
   for(const sd of [1,-1]){
     const e=new THREE.Mesh(new THREE.SphereGeometry(er,16,12),eyeMat), p=new THREE.Mesh(new THREE.SphereGeometry(er*.62,12,10),pupMat);
     let ex=X(eyeT),ey,ez;
-    if(FF){ ey=halfH(eyeT)*.9+er*.2; ez=sd*halfW(eyeT)*(.55); if(lk.b==='flat'&&sp.id==='hirame') ez=Math.abs(ez)*(sd>0?1:0.45)*(sd>0?1:1); }
+    if(FF){ ey=halfH(eyeT)*.9+er*.2; ez=sd*halfW(eyeT)*(.5); if(lk.b==='flat'&&sp.id==='hirame') ez=Math.abs(ez)*(sd>0?1:0.45)*(sd>0?1:1); }
     else { ey=halfH(eyeT)*.28; ez=sd*(halfW(eyeT)*.9); }
     e.position.set(ex,ey,ez); p.position.set(ex,ey,ez+sd*er*.55); p.scale.set(1,1,.6);
     if(lk.cot){ ey=halfH(eyeT)*.95+er*.1; ez=sd*halfW(eyeT)*.3; e.position.set(ex,ey,ez); p.position.set(ex,ey+er*.55,ez); p.scale.set(1,.6,1); }
-    else if(FF){ if(sd<0) { e.visible=false; p.visible=false; } else { e.position.set(ex,ey+er*.4,halfW(eyeT)*.28); p.position.set(ex,ey+er*.4+er*.6,halfW(eyeT)*.28); p.scale.set(1,.6,1); } }
+    else if(FF){ if(sd<0) { e.visible=false; p.visible=false; } else { e.position.set(ex,ey+er*.4,halfW(eyeT)*.52); p.position.set(ex,ey+er*.4+er*.6,halfW(eyeT)*.52); p.scale.set(1,.6,1); } }
     grp.add(e); grp.add(p); reg(e,eyeT); reg(p,eyeT);
     if(!sil&&(!FF||sd>0)){ const hl=new THREE.Mesh(new THREE.SphereGeometry(er*.2,8,6),new THREE.MeshBasicMaterial({color:0xffffff})); if(A.flat) hl.position.set(p.position.x+er*.18,p.position.y+er*.2,p.position.z+(lk.cot?sd*er*.05:er*.1)); else hl.position.set(p.position.x+er*.18,p.position.y+er*.3,p.position.z+sd*er*.2); grp.add(hl); reg(hl,eyeT); }
   }
   if(FF){ // ヒラメ・カレイは両目が体の片側に寄る
-    const t2=eyeT+.028, x2=X(t2), y2=halfH(t2)*.9+er*.5, z2=halfW(t2)*.6;
+    const t2=eyeT+.028, x2=X(t2), y2=halfH(t2)*.9+er*.5, z2=halfW(t2)*.6; // 2つ目の目は1つ目のすぐ後ろ・やや内側
     const e2=new THREE.Mesh(new THREE.SphereGeometry(er,16,12),eyeMat), p2=new THREE.Mesh(new THREE.SphereGeometry(er*.62,12,10),pupMat);
     e2.position.set(x2,y2,z2); p2.position.set(x2,y2+er*.6,z2); p2.scale.set(1,.6,1); grp.add(e2); grp.add(p2); reg(e2,t2); reg(p2,t2);
   }
@@ -211,6 +211,8 @@ function createFish(sp,Lcm,opts){
   const mm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:hexMix(lk.col[2],lk.col[1],.35),roughness:.45,metalness:.1});
   if(!A.flat&&lk.b!=='ribbon'){ const jaw=new THREE.Mesh(new THREE.SphereGeometry(er*.9,10,8),mm); jaw.scale.set(1.25*(lk.mouth||1),.4,.8); jaw.position.set(X(0)+er*.55,-halfH(.04)*.4,0); grp.add(jaw); reg(jaw,.02); }
   if(lk.cot){ const jw=new THREE.Mesh(new THREE.SphereGeometry(er*1.3,12,8),mm); jw.scale.set(1.2*(lk.mouth||1),.32,2.6); jw.position.set(X(.03),-halfH(.03)*.35-er*.1,0); grp.add(jw); reg(jw,.02); }
+  if(FF){ const jm=(lk.mouth||1); const jw=new THREE.Mesh(new THREE.SphereGeometry(er*1.1,12,8),mm); jw.scale.set(1.5*jm,.35,.8*jm); jw.position.set(X(.012)+er*.3*jm,-halfH(.02)*.1,-halfW(.06)*.05); grp.add(jw); reg(jw,.02);
+    const ml=new THREE.Mesh(new THREE.BoxGeometry(er*2.4*jm,er*.12,er*.12),sil?mm:new THREE.MeshStandardMaterial({color:0x2a2018,roughness:.8})); ml.position.set(X(.03),halfH(.03)*.55,0); ml.rotation.y=.35; grp.add(ml); reg(ml,.03); }
   // ひげ
   if(lk.barbel){ const bm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:lk.col[1],roughness:.7});
     const nb=sp.id==='namazu'?2:2; for(let k=0;k<nb;k++) for(const sd of [1,-1]){
