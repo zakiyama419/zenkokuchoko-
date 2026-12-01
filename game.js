@@ -340,6 +340,47 @@ document.addEventListener('mousemove',e=>{ if(mode!=='game'||!started||paused) r
 window.addEventListener('contextmenu',e=>{ if(mode==='game') e.preventDefault(); });
 document.addEventListener('mousedown',e=>{ if(mode==='game'&&started&&!paused&&e.button===0&&e.target===$('gl')) dragging=true; });
 addEventListener('mouseup',()=>{ dragging=false; });
+/* ===== タッチ操作(スマホ・タブレット) ===== */
+const isTouch=(()=>{ try{ return /[?&]touch=1/.test(location.search)||matchMedia('(pointer:coarse)').matches||('ontouchstart' in window); }catch(e){ return false; } })();
+if(isTouch) document.body.classList.add('touch');
+(function setupTouch(){
+  if(!isTouch) return;
+  const gl=$('gl'), T=$('touch'); let rodMode=false;
+  const active=()=>mode==='game'&&started&&!paused;
+  setInterval(()=>{ T.classList.toggle('hidden',!active()); },250);
+  // 視点ドラッグ(1本指)。竿操作ONの間は竿の向きを動かす
+  let lookId=null,lx=0,ly=0;
+  gl.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'||!active()||lookId!==null) return; lookId=e.pointerId; lx=e.clientX; ly=e.clientY; try{ gl.setPointerCapture(e.pointerId); }catch(_){} Snd.init(); Snd.resume(); });
+  gl.addEventListener('pointermove',e=>{ if(e.pointerId!==lookId||!active()) return; const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+    if(rodMode){ aim.yaw-=dx*.0055; aim.pitch=clamp(aim.pitch-dy*.0055,.05,1.35); aimT=clockT; } else { P.yaw-=dx*.0055; P.pitch=clamp(P.pitch-dy*.0055,-1.2,1.35); } });
+  const endLook=e=>{ if(e.pointerId===lookId) lookId=null; };
+  gl.addEventListener('pointerup',endLook); gl.addEventListener('pointercancel',endLook);
+  // 仮想スティック(WASD)
+  const joy=$('joy'), knob=$('joy-k'); let jid=null;
+  const setStick=(dx,dy)=>{ const R=64, l=Math.hypot(dx,dy)||1, k=Math.min(1,l/R); const nx=dx/l*k, ny=dy/l*k; knob.style.transform=`translate(${nx*40}px,${ny*40}px)`;
+    keys.KeyW=ny<-.35; keys.KeyS=ny>.35; keys.KeyA=nx<-.35; keys.KeyD=nx>.35; };
+  const jpos=e=>{ const r=joy.getBoundingClientRect(); setStick(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2)); };
+  joy.addEventListener('pointerdown',e=>{ jid=e.pointerId; try{ joy.setPointerCapture(jid); }catch(_){} jpos(e); });
+  joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) jpos(e); });
+  const jend=e=>{ if(e.pointerId!==jid) return; jid=null; setStick(0,0); keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false; knob.style.transform=''; };
+  joy.addEventListener('pointerup',jend); joy.addEventListener('pointercancel',jend);
+  // ボタン
+  const btn=(id,down,up)=>{ const el=$(id); el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){} el.classList.add('on'); Snd.init(); Snd.resume(); if(active()) down&&down(); });
+    const end=e=>{ el.classList.remove('on'); if(up) up(); }; el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end); el.addEventListener('contextmenu',e=>e.preventDefault()); };
+  btn('t-cast',()=>{ if(!keys.Space){ keys.Space=true; edge.space=true; } },()=>{ if(keys.Space){ keys.Space=false; edge.spaceUp=true; } });
+  btn('t-up',()=>{ keys.ArrowUp=true; edge.up=true; },()=>{ keys.ArrowUp=false; });
+  btn('t-down',()=>{ keys.ArrowDown=true; },()=>{ keys.ArrowDown=false; });
+  btn('t-L',()=>{ if(lastReel!=='L'){ presses++; lastReel='L'; Snd.click(); } });
+  btn('t-R',()=>{ if(lastReel!=='R'){ presses++; lastReel='R'; Snd.click(); } });
+  btn('t-ret',()=>{ edge.r=true; });
+  btn('t-zm',()=>{ tanaDelta-=.5; hudT=0; }); btn('t-zp',()=>{ tanaDelta+=.5; hudT=0; });
+  btn('t-c',()=>{ aim.yaw=P.yaw; aim.pitch=.45; aimT=clockT; msg('竿を視線の向きに合わせた','warn'); });
+  btn('t-menu',()=>{ togglePause(); });
+  const rb=$('t-rod'); rb.addEventListener('pointerdown',e=>{ e.preventDefault(); rodMode=!rodMode; rb.classList.toggle('on',rodMode); rb.textContent='竿操作 '+(rodMode?'ON':'OFF'); });
+  // 画面の拡大・長押しメニューを抑止
+  document.addEventListener('gesturestart',e=>e.preventDefault());
+  gl.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+})();
 let lockExitAt=0;
 document.addEventListener('pointerlockchange',()=>{ const was=locked; locked=document.pointerLockElement===$('gl'); if(was&&!locked&&mode==='game'&&started&&!paused){ lockExitAt=performance.now(); togglePause(); } });
 document.addEventListener('pointerlockerror',()=>{ locked=false; });

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>全国釣行</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,8 +21,28 @@
 html,body{height:100%;margin:0;background:var(--ai-900);color:var(--paper);font-family:var(--sans);overflow:hidden}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .hidden{display:none!important}
-#news{margin:1.4rem 0 .4rem;padding:.8rem 1rem;border:1px solid var(--line);border-left:3px solid var(--shu);border-radius:3px;background:rgba(8,16,36,.38);backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(0,0,0,.45);max-width:100%;box-sizing:border-box;position:relative;z-index:3}
+.touch-only{display:none}body.touch .touch-only{display:inline}body.touch .pc-only{display:none!important}
+body.touch #h-help{display:none!important}
+#gl{touch-action:none}
+#touch{position:fixed;inset:0;z-index:30;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;font-family:var(--sans)}
+#touch button,#touch #joy{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
+#touch button{position:absolute;border:1.5px solid rgba(255,255,255,.45);background:rgba(11,22,38,.45);color:#fff;border-radius:999px;font-size:.9rem;font-weight:700;backdrop-filter:blur(4px);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+#touch button small{font-size:.62rem;font-weight:400;opacity:.8}
+#touch button.on,#touch button:active{background:rgba(224,69,42,.75);border-color:#fff}
+#joy{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:rgba(11,22,38,.35);border:1.5px solid rgba(255,255,255,.4)}
+#joy-k{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.55)}
+#tb-top button{top:max(10px,env(safe-area-inset-top));height:38px;border-radius:8px;padding:0 .7rem;flex-direction:row}
+#t-menu{right:10px}#t-rod{right:112px}#t-c{right:208px}
+#tb-l button{left:16px;width:64px;height:40px;border-radius:8px;font-size:.78rem}
+#t-zm{bottom:210px}#t-zp{bottom:210px;left:88px!important}#t-ret{bottom:260px}#t-down{bottom:260px;left:88px!important}
+.tbig{width:92px;height:92px;right:max(16px,env(safe-area-inset-right));bottom:122px}
+.tup{right:122px!important}
+.treel{width:86px;height:86px;bottom:max(22px,env(safe-area-inset-bottom));font-size:1.5rem}
+#t-L{right:112px}#t-R{right:16px}
+#news{margin:1.4rem 0 .4rem;padding:.8rem 1rem;border:1px solid var(--line);border-left:3px solid var(--shu);border-radius:3px;background:rgba(8,16,36,.04);backdrop-filter:none;box-shadow:0 6px 24px rgba(0,0,0,.45);max-width:min(21rem,100%);box-sizing:border-box;position:relative;z-index:3}
+@media (min-width:761px){#news{max-width:clamp(16rem,30vw,21rem)}#news .nh{flex-wrap:wrap;gap:.4rem .6rem}#news ul{font-size:.84rem;line-height:1.6}#news .nt{font-size:1rem}}
 #news .nh{display:flex;align-items:center;gap:.7rem}#news .tag{background:var(--shu);color:#fff;font-size:.72rem;padding:.1rem .5rem;border-radius:2px}#news .nh b{font-size:.8rem;color:#b9c6dc;font-weight:500;flex:1}
+#news{text-shadow:0 1px 4px rgba(0,0,0,.75)}
 #news .nt{font-weight:700;font-size:1.05rem;margin:.6rem 0 .3rem;color:#fff}#news .nh .btn{background:var(--shu);border-color:var(--shu);color:#fff;opacity:1}#news ul{margin:.2rem 0 0;padding-left:1.1rem;font-size:.9rem;line-height:1.7;color:#eef2fa}
 #chlog{background:rgba(5,10,25,.88);z-index:60;display:flex;align-items:flex-start;justify-content:center}
 #chlog .cbox{width:min(720px,94vw);margin:5vh 0;background:var(--ai-800);border:1px solid var(--line);border-radius:4px;padding:1.4rem 1.8rem}
@@ -166,7 +186,7 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
 .zdata{display:flex;flex-direction:column;gap:.4rem;margin-top:.8rem}.zdata label{cursor:pointer;text-align:center}
 
 /* ---- 図鑑 ---- */
-#zukan{background:linear-gradient(90deg,rgba(11,22,38,.96) 0,rgba(11,22,38,.9) 360px,rgba(11,22,38,0) 62%);display:grid;grid-template-columns:360px 1fr;overflow:hidden}
+#zukan{background:linear-gradient(90deg,rgba(11,22,38,.04) 0,rgba(11,22,38,.04) 360px,rgba(11,22,38,0) 62%);text-shadow:0 1px 5px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.6);display:grid;grid-template-columns:360px 1fr;overflow:hidden}
 #z-side{display:flex;flex-direction:column;min-height:0;padding:1.2rem 1rem 1rem 1.4rem}
 #z-side h2{font-family:var(--serif);margin:0 0 .2rem;letter-spacing:.14em;font-size:1.4rem}
 #z-count{color:var(--paper-dim);font-size:.85rem;margin-bottom:.8rem}
@@ -205,6 +225,15 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
 <div id="fishname"><b id="fn-n"></b><i id="fn-s"></i></div>
 
 <div id="chlog" class="screen hidden"><div class="cbox"><header><h2>更新履歴</h2><button class="btn ghost sm" id="chlog-close">閉じる</button></header><div id="chlog-body"></div></div></div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="joy-k"></div></div>
+  <div id="tb-top"><button id="t-menu">⏸ メニュー</button><button id="t-rod">竿操作 OFF</button><button id="t-c">竿を正面へ</button></div>
+  <div id="tb-l"><button id="t-zm">タナ −</button><button id="t-zp">タナ ＋</button><button id="t-ret">回収</button><button id="t-down">↓ 抑え</button></div>
+  <button id="t-cast" class="tbig">投げる<small>押す→離す</small></button>
+  <button id="t-up" class="tbig tup">アワセ<small>↑</small></button>
+  <button id="t-L" class="treel">◀</button><button id="t-R" class="treel">▶</button>
+</div>
 
 <div id="setup" class="screen hidden">
   <div class="wrap">
@@ -255,7 +284,7 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
   </div>
   <div id="h-help" class="card2"></div>
   <div id="h-tag">H: 操作説明　M: 音　Esc: メニュー</div>
-  <div id="h-start"><div>クリックして釣り開始<small>画面をクリックすると視点がマウスに追従します(Escで解除)</small></div></div>
+  <div id="h-start"><div><span class="pc-only">クリックして釣り開始</span><span class="touch-only">タップして釣り開始</span><small class="pc-only">画面をクリックすると視点がマウスに追従します(Escで解除)</small><small class="touch-only">左下スティックで移動 / 画面ドラッグで視点 / 右のボタンで操作</small></div></div>
 </div>
 
 <div id="catch" class="overlay hidden"><div class="panel">
