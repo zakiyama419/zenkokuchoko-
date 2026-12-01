@@ -120,6 +120,7 @@ function createFish(sp,Lcm,opts){
   const halfH=t=>A.h/2*L*prof(t,A);
   const halfW=t=>A.flat?A.h*A.wr/2*L*prof(t,A):halfH(t)*A.wr;
   const X=t=>(t-0.5)*L;
+  const FF=A.flat&&!lk.cot;
   // 体
   const NU=56,NV=28; const pos=[],uv=[],idx=[];
   for(let i=0;i<=NU;i++){
@@ -148,7 +149,7 @@ function createFish(sp,Lcm,opts){
       for(let k=0;k<=N;k++){
         const u=k/N, t=t0+(t1-t0)*u;
         const sh=u<pk?0.55+0.45*(u/pk):Math.max(0.06,1-Math.pow((u-pk)/(1-pk),1.1)*0.94);
-        if(A.flat){
+        if(FF){
           const hw=halfW(t); const sgn=top?-1:1; // 平面ヒレ
           base.push([X(t),sgn*hw*0.97]); outer.push([X(t),sgn*(hw+fh*L*sh*0.9)]);
         } else {
@@ -157,14 +158,14 @@ function createFish(sp,Lcm,opts){
         }
       }
       const pts=base.concat(outer.reverse()); const g=polyGeo(pts);
-      if(A.flat) g.rotateX(-Math.PI/2);
+      if(FF) g.rotateX(-Math.PI/2);
       addFin(g,finMat(),true);
     }
   }
   finSegs(lk.dorsal,true); finSegs(lk.anal,false);
-  if(lk.finlets&&!A.flat){ const [t0,t1,n,fh]=lk.finlets; for(const top of [true,false]){ for(let k=0;k<n;k++){ const a=t0+(t1-t0)*k/n, b=t0+(t1-t0)*(k+.8)/n, sg=top?1:-1; const hy=(t)=>halfH(t)*(top?A.dz:(2-A.dz));
+  if(lk.finlets&&!FF){ const [t0,t1,n,fh]=lk.finlets; for(const top of [true,false]){ for(let k=0;k<n;k++){ const a=t0+(t1-t0)*k/n, b=t0+(t1-t0)*(k+.8)/n, sg=top?1:-1; const hy=(t)=>halfH(t)*(top?A.dz:(2-A.dz));
       addFin(polyGeo([[X(a),sg*hy(a)*.97],[X(a+(b-a)*.3),sg*(hy(a)+fh*L)],[X(b),sg*hy(b)*.97]]),finMat(),true); } } }
-  if(lk.spine&&!A.flat){ const [t,h]=lk.spine, hy=halfH(t)*A.dz; addFin(polyGeo([[X(t),hy*.97],[X(t+.006),hy+h*L],[X(t+.026),hy*.98]]),finMat(),true); }
+  if(lk.spine&&!FF){ const [t,h]=lk.spine, hy=halfH(t)*A.dz; addFin(polyGeo([[X(t),hy*.97],[X(t+.006),hy+h*L],[X(t+.026),hy*.98]]),finMat(),true); }
   if(lk.adip){ const t=0.78,hy=halfH(t)*A.dz; addFin(polyGeo([[X(t),hy*.95],[X(t+.04),hy+.02*L],[X(t+.055),hy*.9]]),finMat(),true); }
   // 尾びれ
   { const [type,sz,tcol]=lk.tail||['fork',.2]; const th=sz*L/2, tl=th*1.1, ph=Math.max(halfH(1)*A.dz,0.004*L), x0=X(1)-0.01*L;
@@ -175,31 +176,33 @@ function createFish(sp,Lcm,opts){
     else if(type==='point') pts=[[0,ph],[tl*1.6,0],[0,-ph]];
     else pts=[[0,ph],[tl*.9,th],[tl,th*.6],[tl,-th*.6],[tl*.9,-th],[0,-ph]];
     pts=pts.map(p=>[p[0]+x0,p[1]]);
-    const g=polyGeo(pts); if(A.flat) g.rotateX(-Math.PI/2);
+    const g=polyGeo(pts); if(FF) g.rotateX(-Math.PI/2);
     addFin(g,finMat(tcol),true);
   }
   // 胸びれ・腹びれ
   const leaf=(s)=>[[0,.12*s],[.45*s,.38*s],[.95*s,.18*s],[1*s,-.05*s],[.55*s,-.22*s],[0,-.12*s]];
-  if(lk.pect&&!A.flat){ const [t,sz]=lk.pect, s=sz*L; for(const sd of [1,-1]){ const m=addFin(polyGeo(leaf(s)),finMat(),false); m.position.set(X(t),-halfH(t)*.2,sd*halfW(t)*.93); m.rotation.y=-sd*.38; } }
-  if(lk.pect&&A.flat){ const [t,sz]=lk.pect, s=sz*L*.8; for(const sd of [1,-1]){ const m=addFin(polyGeo(leaf(s)),finMat(),false); m.position.set(X(t),halfH(t)*.8,sd*halfW(t)*.35); m.rotation.x=-Math.PI/2; } }
+  if(lk.pect&&lk.cot){ const [t,sz]=lk.pect, s=sz*L; for(const sd of [1,-1]){ const m=addFin(polyGeo(leaf(s)),finMat(),false); m.position.set(X(t),-halfH(t)*.25,sd*halfW(t)*.86); m.rotation.x=-Math.PI/2; m.rotation.z=sd*.35; } }
+  else if(lk.pect&&!A.flat){ const [t,sz]=lk.pect, s=sz*L; for(const sd of [1,-1]){ const m=addFin(polyGeo(leaf(s)),finMat(),false); m.position.set(X(t),-halfH(t)*.2,sd*halfW(t)*.93); m.rotation.y=-sd*.38; } }
+  if(lk.pect&&FF){ const [t,sz]=lk.pect, s=sz*L*.8; for(const sd of [1,-1]){ const m=addFin(polyGeo(leaf(s)),finMat(),false); m.position.set(X(t),halfH(t)*.8,sd*halfW(t)*.35); m.rotation.x=-Math.PI/2; } }
   if(lk.pelv&&!A.flat){ const [t,sz]=lk.pelv, s=sz*L; for(const sd of [1,-1]){ const m=addFin(polyGeo(leaf(s)),finMat(),false); m.position.set(X(t),-halfH(t)*.85,sd*halfW(t)*.35); m.rotation.y=-sd*.2; m.rotation.z=-.5; } }
   // 目
   const fol=[]; const reg=(m,t)=>{ m.userData.b=m.position.clone(); fol.push({m,t}); };
   const er=(lk.eye||.025)*L;
   const eyeMat=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:lk.eyeCol||'#e6dfc2',roughness:.2,metalness:.3});
   const pupMat=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:0x050505,roughness:.1});
-  const eyeT=A.flat?.14:(lk.b==='ribbon'?.06:.11);
+  const eyeT=lk.cot?.2:A.flat?.14:(lk.b==='ribbon'?.06:.11);
   for(const sd of [1,-1]){
     const e=new THREE.Mesh(new THREE.SphereGeometry(er,16,12),eyeMat), p=new THREE.Mesh(new THREE.SphereGeometry(er*.62,12,10),pupMat);
     let ex=X(eyeT),ey,ez;
-    if(A.flat){ ey=halfH(eyeT)*.9+er*.2; ez=sd*halfW(eyeT)*(.55); if(lk.b==='flat'&&sp.id==='hirame') ez=Math.abs(ez)*(sd>0?1:0.45)*(sd>0?1:1); }
+    if(FF){ ey=halfH(eyeT)*.9+er*.2; ez=sd*halfW(eyeT)*(.55); if(lk.b==='flat'&&sp.id==='hirame') ez=Math.abs(ez)*(sd>0?1:0.45)*(sd>0?1:1); }
     else { ey=halfH(eyeT)*.28; ez=sd*(halfW(eyeT)*.9); }
     e.position.set(ex,ey,ez); p.position.set(ex,ey,ez+sd*er*.55); p.scale.set(1,1,.6);
-    if(A.flat){ if(sd<0) { e.visible=false; p.visible=false; } else { e.position.set(ex,ey+er*.4,halfW(eyeT)*.28); p.position.set(ex,ey+er*.4+er*.6,halfW(eyeT)*.28); p.scale.set(1,.6,1); } }
+    if(lk.cot){ ey=halfH(eyeT)*.95+er*.1; ez=sd*halfW(eyeT)*.3; e.position.set(ex,ey,ez); p.position.set(ex,ey+er*.55,ez); p.scale.set(1,.6,1); }
+    else if(FF){ if(sd<0) { e.visible=false; p.visible=false; } else { e.position.set(ex,ey+er*.4,halfW(eyeT)*.28); p.position.set(ex,ey+er*.4+er*.6,halfW(eyeT)*.28); p.scale.set(1,.6,1); } }
     grp.add(e); grp.add(p); reg(e,eyeT); reg(p,eyeT);
-    if(!sil&&(!A.flat||sd>0)){ const hl=new THREE.Mesh(new THREE.SphereGeometry(er*.2,8,6),new THREE.MeshBasicMaterial({color:0xffffff})); if(A.flat) hl.position.set(p.position.x+er*.18,p.position.y+er*.2,p.position.z+er*.1); else hl.position.set(p.position.x+er*.18,p.position.y+er*.3,p.position.z+sd*er*.2); grp.add(hl); reg(hl,eyeT); }
+    if(!sil&&(!FF||sd>0)){ const hl=new THREE.Mesh(new THREE.SphereGeometry(er*.2,8,6),new THREE.MeshBasicMaterial({color:0xffffff})); if(A.flat) hl.position.set(p.position.x+er*.18,p.position.y+er*.2,p.position.z+(lk.cot?sd*er*.05:er*.1)); else hl.position.set(p.position.x+er*.18,p.position.y+er*.3,p.position.z+sd*er*.2); grp.add(hl); reg(hl,eyeT); }
   }
-  if(A.flat){ // ヒラメ・カレイは両目が体の片側に寄る
+  if(FF){ // ヒラメ・カレイは両目が体の片側に寄る
     const t2=eyeT+.028, x2=X(t2), y2=halfH(t2)*.9+er*.5, z2=halfW(t2)*.6;
     const e2=new THREE.Mesh(new THREE.SphereGeometry(er,16,12),eyeMat), p2=new THREE.Mesh(new THREE.SphereGeometry(er*.62,12,10),pupMat);
     e2.position.set(x2,y2,z2); p2.position.set(x2,y2+er*.6,z2); p2.scale.set(1,.6,1); grp.add(e2); grp.add(p2); reg(e2,t2); reg(p2,t2);
@@ -207,13 +210,14 @@ function createFish(sp,Lcm,opts){
   // 口(下あごを少し)
   const mm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:hexMix(lk.col[2],lk.col[1],.35),roughness:.45,metalness:.1});
   if(!A.flat&&lk.b!=='ribbon'){ const jaw=new THREE.Mesh(new THREE.SphereGeometry(er*.9,10,8),mm); jaw.scale.set(1.25*(lk.mouth||1),.4,.8); jaw.position.set(X(0)+er*.55,-halfH(.04)*.4,0); grp.add(jaw); reg(jaw,.02); }
+  if(lk.cot){ const jw=new THREE.Mesh(new THREE.SphereGeometry(er*1.3,12,8),mm); jw.scale.set(1.2*(lk.mouth||1),.32,2.6); jw.position.set(X(.03),-halfH(.03)*.35-er*.1,0); grp.add(jw); reg(jw,.02); }
   // ひげ
   if(lk.barbel){ const bm=sil?new THREE.MeshBasicMaterial({color:0x0b1620}):new THREE.MeshStandardMaterial({color:lk.col[1],roughness:.7});
     const nb=sp.id==='namazu'?2:2; for(let k=0;k<nb;k++) for(const sd of [1,-1]){
       const len=(sp.id==='namazu'?.12:.045)*L*(k?0.5:1); const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.0025*L,.0012*L,len,6),bm);
       cyl.rotation.z=Math.PI/2; cyl.position.set(X(0)-len*.45,-halfH(.05)*.5-k*.01*L,sd*(.02*L+k*.012*L)); cyl.rotation.x=sd*.4; grp.add(cyl); reg(cyl,.01); } }
   // 泳ぎアニメ
-  const ax=A.flat?1:2;
+  const ax=FF?1:2;
   grp.userData.length=L; grp.userData.arch=A;
   grp.userData.update=function(time,speed){
     const amp=(0.35+0.65*Math.min(1.5,speed||0.5))*L*0.11, w=7+6*Math.min(1.5,speed||0.5);
@@ -225,7 +229,7 @@ function createFish(sp,Lcm,opts){
       }
       o.geo.attributes.position.needsUpdate=true;
     }
-    const an=A.flat?'y':'z';
+    const an=FF?'y':'z';
     for(const f of fol){ const k=Math.max(0,f.t-0.2)/0.8; f.m.position[an]=f.m.userData.b[an]+Math.sin(time*w-6*f.t)*amp*(.1+.9*k*k); }
   };
   grp.userData.dispose=function(){ grp.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); };

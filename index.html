@@ -21,6 +21,7 @@
 html,body{height:100%;margin:0;background:var(--ai-900);color:var(--paper);font-family:var(--sans);overflow:hidden}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 .hidden{display:none!important}
+#catch .panel h2,#catch .sci,#catch .nums,#catch .nums b,#c-meta,#catch .txt,#fishname,#fishname b,#fishname i,#z-info,#z-info h3,#z-info .sci,#z-info p,#f-name{text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.5)}
 .touch-only{display:none}body.touch .touch-only{display:inline}body.touch .pc-only{display:none!important}
 body.touch #h-help{display:none!important}
 #gl{touch-action:none}
@@ -33,12 +34,14 @@ body.touch #h-help{display:none!important}
 #joy-k{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.55)}
 #tb-top button{top:max(10px,env(safe-area-inset-top));height:38px;border-radius:8px;padding:0 .7rem;flex-direction:row}
 #t-menu{right:10px}#t-rod{right:112px}#t-c{right:208px}
+#t-reel{bottom:max(22px,env(safe-area-inset-bottom))}
 #tb-l button{left:16px;width:64px;height:40px;border-radius:8px;font-size:.78rem}
 #t-zm{bottom:210px}#t-zp{bottom:210px;left:88px!important}#t-ret{bottom:260px}#t-down{bottom:260px;left:88px!important}
-.tbig{width:92px;height:92px;right:max(16px,env(safe-area-inset-right));bottom:122px}
+.tbig{width:92px;height:92px;right:max(16px,env(safe-area-inset-right));bottom:134px}
 .tup{right:122px!important}
+#t-dm{bottom:310px}#t-dp{bottom:310px;left:88px!important}
 .treel{width:86px;height:86px;bottom:max(22px,env(safe-area-inset-bottom));font-size:1.5rem}
-#t-L{right:112px}#t-R{right:16px}
+#t-reel{right:16px;width:104px;height:104px;font-size:1.1rem}
 #news{margin:1.4rem 0 .4rem;padding:.8rem 1rem;border:1px solid var(--line);border-left:3px solid var(--shu);border-radius:3px;background:rgba(8,16,36,.04);backdrop-filter:none;box-shadow:0 6px 24px rgba(0,0,0,.45);max-width:min(21rem,100%);box-sizing:border-box;position:relative;z-index:3}
 @media (min-width:761px){#news{max-width:clamp(16rem,30vw,21rem)}#news .nh{flex-wrap:wrap;gap:.4rem .6rem}#news ul{font-size:.84rem;line-height:1.6}#news .nt{font-size:1rem}}
 #news .nh{display:flex;align-items:center;gap:.7rem}#news .tag{background:var(--shu);color:#fff;font-size:.72rem;padding:.1rem .5rem;border-radius:2px}#news .nh b{font-size:.8rem;color:#b9c6dc;font-weight:500;flex:1}
@@ -229,10 +232,10 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
 <div id="touch" class="hidden">
   <div id="joy"><div id="joy-k"></div></div>
   <div id="tb-top"><button id="t-menu">⏸ メニュー</button><button id="t-rod">竿操作 OFF</button><button id="t-c">竿を正面へ</button></div>
-  <div id="tb-l"><button id="t-zm">タナ −</button><button id="t-zp">タナ ＋</button><button id="t-ret">回収</button><button id="t-down">↓ 抑え</button></div>
+  <div id="tb-l"><button id="t-zm">タナ −</button><button id="t-zp">タナ ＋</button><button id="t-ret">回収</button><button id="t-down">↓ 抑え</button><button id="t-dm">ドラグ −</button><button id="t-dp">ドラグ ＋</button></div>
   <button id="t-cast" class="tbig">投げる<small>押す→離す</small></button>
   <button id="t-up" class="tbig tup">アワセ<small>↑</small></button>
-  <button id="t-L" class="treel">◀</button><button id="t-R" class="treel">▶</button>
+  <button id="t-reel" class="treel">巻く<small>連打!</small></button>
 </div>
 
 <div id="setup" class="screen hidden">
@@ -261,7 +264,7 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
       <div id="rig-diagram"></div>
       <ul id="forecast"></ul>
       <button class="btn" id="btn-start" disabled>釣り場へ向かう</button>
-      <div class="keys"><kbd>W A S D</kbd>歩く　<kbd>Space</kbd>長押しでキャスト<br><kbd>←</kbd><kbd>→</kbd>交互に押して巻く　<kbd>↑</kbd>アワセ<br>PCのキーボードで遊びます</div>
+      <div class="keys pc-only"><kbd>W A S D</kbd>歩く　<kbd>Space</kbd>長押しでキャスト<br><kbd>←</kbd><kbd>→</kbd>交互に押して巻く　<kbd>↑</kbd>アワセ<br>PCのキーボードで遊びます</div><div class="keys touch-only">左下スティックで歩く／画面ドラッグで視点<br>「投げる」長押し→離す／「巻く」連打／「アワセ」</div>
     </aside>
   </div>
 </div>
@@ -280,7 +283,7 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
     <div class="row"><div class="lbl"><span>テンション</span><b id="f-t">0%</b></div><div class="meter" id="g-tension"><i></i><span class="mark" id="f-drag" style="left:30%"></span></div></div>
     <div class="row"><div class="lbl"><span>魚の体力</span><b id="f-s">100%</b></div><div class="meter" id="g-stam"><i></i></div></div>
     <div class="lbl"><span>距離</span><b id="f-d">0 m</b></div>
-    <div class="lbl"><span>ドラグ <kbd>[</kbd><kbd>]</kbd></span><b id="f-dr">30%</b></div>
+    <div class="lbl"><span>ドラグ <kbd class="pc-only">[</kbd><kbd class="pc-only">]</kbd></span><b id="f-dr">30%</b></div>
   </div>
   <div id="h-help" class="card2"></div>
   <div id="h-tag">H: 操作説明　M: 音　Esc: メニュー</div>
@@ -291,7 +294,7 @@ kbd{font-family:var(--sans);font-size:.74rem;background:rgba(255,255,255,.1);bor
   <div><h2><span id="c-name"></span><span id="c-new" class="hidden">自己記録</span></h2><div class="sci" id="c-sci"></div>
     <div class="nums"><div>全長<b id="c-size"></b></div><div>重さ<b id="c-weight"></b></div><div id="c-qty-w" class="hidden">匹数<b id="c-qty"></b></div></div>
     <div id="c-meta"></div><p class="txt" id="c-txt"></p></div>
-  <div class="acts"><button class="btn" id="c-next">釣りを続ける <kbd>Enter</kbd></button><button class="btn ghost" id="c-change">釣り場を変える</button>
+  <div class="acts"><button class="btn" id="c-next">釣りを続ける <kbd class="pc-only">Enter</kbd></button><button class="btn ghost" id="c-change">釣り場を変える</button>
     <div class="share"><button class="btn ghost sm" id="c-share">共有</button><button class="btn ghost sm" id="c-x">Xに投稿</button><button class="btn ghost sm" id="c-save">画像を保存</button></div></div>
 </div></div>
 

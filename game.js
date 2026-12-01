@@ -164,7 +164,7 @@ function refreshSetup(){
   $('btn-start').disabled=!sp;
   const tempEl=$('r-temp'), note=$('r-note'), fc=$('forecast'); fc.innerHTML='';
   const R=REELS[cfg.reel], wt=RIGS[cfg.rig].wt[cfg.wtIdx];
-  const warns=[]; if(cfg.reel==='bait'&&wt<10) warns.push('ベイトリールに軽いリグは飛ばしにくく、バックラッシュしやすい。飛行中に↓キーでサミングを。');
+  const warns=[]; if(cfg.reel==='bait'&&wt<10) warns.push('ベイトリールに軽いリグは飛ばしにくく、バックラッシュしやすい。飛行中に'+(isTouch?'「↓抑え」ボタン':'↓キー')+'でサミングを。');
   if(cfg.reel==='spin'&&wt>45) warns.push('重いリグはスピニングでも投げられるが、ベイトの方が扱いやすい。');
   if(!sp){ tempEl.textContent='--'; note.textContent=''; $('sum-text').textContent='釣り場を選ぶと、この設定で期待できる魚が表示されます。'; $('warn').textContent=warns.join(' '); return; }
   const T=waterTemp(pref,sp,cfg.month); tempEl.textContent=T.toFixed(1);
@@ -348,30 +348,31 @@ if(isTouch) document.body.classList.add('touch');
   const gl=$('gl'), T=$('touch'); let rodMode=false;
   const active=()=>mode==='game'&&started&&!paused;
   setInterval(()=>{ T.classList.toggle('hidden',!active()); },250);
-  // 視点ドラッグ(1本指)。竿操作ONの間は竿の向きを動かす
-  let lookId=null,lx=0,ly=0;
-  gl.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'||!active()||lookId!==null) return; lookId=e.pointerId; lx=e.clientX; ly=e.clientY; try{ gl.setPointerCapture(e.pointerId); }catch(_){} Snd.init(); Snd.resume(); });
-  gl.addEventListener('pointermove',e=>{ if(e.pointerId!==lookId||!active()) return; const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
-    if(rodMode){ aim.yaw-=dx*.0055; aim.pitch=clamp(aim.pitch-dy*.0055,.05,1.35); aimT=clockT; } else { P.yaw-=dx*.0055; P.pitch=clamp(P.pitch-dy*.0055,-1.2,1.35); } });
-  const endLook=e=>{ if(e.pointerId===lookId) lookId=null; };
-  gl.addEventListener('pointerup',endLook); gl.addEventListener('pointercancel',endLook);
-  // 仮想スティック(WASD)
-  const joy=$('joy'), knob=$('joy-k'); let jid=null;
-  const setStick=(dx,dy)=>{ const R=64, l=Math.hypot(dx,dy)||1, k=Math.min(1,l/R); const nx=dx/l*k, ny=dy/l*k; knob.style.transform=`translate(${nx*40}px,${ny*40}px)`;
-    keys.KeyW=ny<-.35; keys.KeyS=ny>.35; keys.KeyA=nx<-.35; keys.KeyD=nx>.35; };
-  const jpos=e=>{ const r=joy.getBoundingClientRect(); setStick(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2)); };
-  joy.addEventListener('pointerdown',e=>{ jid=e.pointerId; try{ joy.setPointerCapture(jid); }catch(_){} jpos(e); });
-  joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) jpos(e); });
-  const jend=e=>{ if(e.pointerId!==jid) return; jid=null; setStick(0,0); keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false; knob.style.transform=''; };
-  joy.addEventListener('pointerup',jend); joy.addEventListener('pointercancel',jend);
+  // 視点ドラッグ(1本指)・仮想スティック: Touch Events で複数指を安全に扱う
+  const joy=$('joy'), knob=$('joy-k'); let lookId=null,lx=0,ly=0,jid=null;
+  const inUI=el=>!!(el&&el.closest&&el.closest('#touch,#pause,#catch,#h-start,.overlay'));
+  const setStick=(dx,dy)=>{ const R=64, l=Math.hypot(dx,dy)||1, k=Math.min(1,l/R); const nx=dx/l*k, ny=dy/l*k; knob.style.transform='translate('+(nx*40)+'px,'+(ny*40)+'px)';
+    keys.KeyW=ny<-.3; keys.KeyS=ny>.3; keys.KeyA=nx<-.3; keys.KeyD=nx>.3; };
+  const stickReset=()=>{ jid=null; keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=false; knob.style.transform=''; };
+  const jpos=t=>{ const r=joy.getBoundingClientRect(); setStick(t.clientX-(r.left+r.width/2),t.clientY-(r.top+r.height/2)); };
+  document.addEventListener('touchstart',e=>{ if(!active()){ return; } for(const t of e.changedTouches){
+      if(jid===null&&joy.contains(t.target)){ jid=t.identifier; jpos(t); e.preventDefault(); }
+      else if(lookId===null&&!inUI(t.target)){ lookId=t.identifier; lx=t.clientX; ly=t.clientY; Snd.init(); Snd.resume(); } } },{passive:false});
+  document.addEventListener('touchmove',e=>{ if(jid===null&&lookId===null) return; if(!active()){ stickReset(); lookId=null; return; }
+    for(const t of e.changedTouches){
+      if(t.identifier===jid){ jpos(t); e.preventDefault(); }
+      else if(t.identifier===lookId){ const dx=t.clientX-lx, dy=t.clientY-ly; lx=t.clientX; ly=t.clientY;
+        if(rodMode){ aim.yaw-=dx*.0055; aim.pitch=clamp(aim.pitch-dy*.0055,.05,1.35); aimT=clockT; } else { P.yaw-=dx*.0055; P.pitch=clamp(P.pitch-dy*.0055,-1.2,1.35); } e.preventDefault(); } } },{passive:false});
+  const tend=e=>{ for(const t of e.changedTouches){ if(t.identifier===jid) stickReset(); if(t.identifier===lookId) lookId=null; } };
+  document.addEventListener('touchend',tend); document.addEventListener('touchcancel',tend);
   // ボタン
   const btn=(id,down,up)=>{ const el=$(id); el.addEventListener('pointerdown',e=>{ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(_){} el.classList.add('on'); Snd.init(); Snd.resume(); if(active()) down&&down(); });
     const end=e=>{ el.classList.remove('on'); if(up) up(); }; el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end); el.addEventListener('contextmenu',e=>e.preventDefault()); };
   btn('t-cast',()=>{ if(!keys.Space){ keys.Space=true; edge.space=true; } },()=>{ if(keys.Space){ keys.Space=false; edge.spaceUp=true; } });
   btn('t-up',()=>{ keys.ArrowUp=true; edge.up=true; },()=>{ keys.ArrowUp=false; });
   btn('t-down',()=>{ keys.ArrowDown=true; },()=>{ keys.ArrowDown=false; });
-  btn('t-L',()=>{ if(lastReel!=='L'){ presses++; lastReel='L'; Snd.click(); } });
-  btn('t-R',()=>{ if(lastReel!=='R'){ presses++; lastReel='R'; Snd.click(); } });
+  btn('t-reel',()=>{ presses++; Snd.click(); }); // 連打で巻く(1タップ=1回転)
+  btn('t-dm',()=>{ dragDelta-=.05; }); btn('t-dp',()=>{ dragDelta+=.05; });
   btn('t-ret',()=>{ edge.r=true; });
   btn('t-zm',()=>{ tanaDelta-=.5; hudT=0; }); btn('t-zp',()=>{ tanaDelta+=.5; hudT=0; });
   btn('t-c',()=>{ aim.yaw=P.yaw; aim.pitch=.45; aimT=clockT; msg('竿を視線の向きに合わせた','warn'); });
@@ -379,7 +380,6 @@ if(isTouch) document.body.classList.add('touch');
   const rb=$('t-rod'); rb.addEventListener('pointerdown',e=>{ e.preventDefault(); rodMode=!rodMode; rb.classList.toggle('on',rodMode); rb.textContent='竿操作 '+(rodMode?'ON':'OFF'); });
   // 画面の拡大・長押しメニューを抑止
   document.addEventListener('gesturestart',e=>e.preventDefault());
-  gl.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 })();
 let lockExitAt=0;
 document.addEventListener('pointerlockchange',()=>{ const was=locked; locked=document.pointerLockElement===$('gl'); if(was&&!locked&&mode==='game'&&started&&!paused){ lockExitAt=performance.now(); togglePause(); } });
@@ -664,12 +664,12 @@ function updateVisuals(dt,tipW){
 function updateHUD(dt){
   const st=sim.state; show('g-cast',st==='charging'); show('g-fight',st==='fight'||st==='landing');
   const pr=$('h-prompt'); let t='';
-  if(st==='ready') t='<kbd>Space</kbd> 長押し→離してキャスト(上を向くほど遠投)';
+  if(st==='ready') t=isTouch?'「投げる」を長押し→離してキャスト(上を向くほど遠投)':'<kbd>Space</kbd> 長押し→離してキャスト(上を向くほど遠投)';
   else if(st==='charging') t='いい強さで離す!';
-  else if(st==='flying') t=cfg.reel==='bait'?'<kbd>↓</kbd> 長押しでサミング(着水直前まで)':'';
-  else if(st==='backlash') t='<kbd>Space</kbd> を連打してラインを解く ('+sim.fix+'/8)';
-  else if(st==='water'){ const b=sim.bite; if(b&&b.stage==='hit') t='<kbd>↑</kbd> アワセ!!'; else if(RIGS[cfg.rig].kind==='lure') t='<kbd>←</kbd><kbd>→</kbd> 交互に押して巻く ／ <kbd>Space</kbd> でシャクリ ／ <kbd>R</kbd> 回収'; else t='アタリを待つ… ／ <kbd>←</kbd><kbd>→</kbd> で少し寄せる ／ <kbd>R</kbd> 回収'; }
-  else if(st==='fight') t='<kbd>←</kbd><kbd>→</kbd> 巻く　<kbd>↑</kbd> 竿を立てる　<kbd>↓</kbd> 寝かせる';
+  else if(st==='flying') t=cfg.reel==='bait'?(isTouch?'「↓抑え」を長押しでサミング(着水直前まで)':'<kbd>↓</kbd> 長押しでサミング(着水直前まで)'):'';
+  else if(st==='backlash') t=(isTouch?'「投げる」':'<kbd>Space</kbd> ')+'を連打してラインを解く ('+sim.fix+'/8)';
+  else if(st==='water'){ const b=sim.bite; if(b&&b.stage==='hit') t=isTouch?'「アワセ」!!':'<kbd>↑</kbd> アワセ!!'; else if(RIGS[cfg.rig].kind==='lure') t=isTouch?'「巻く」を連打 ／ 「投げる」でシャクリ ／ 「回収」':'<kbd>←</kbd><kbd>→</kbd> 交互に押して巻く ／ <kbd>Space</kbd> でシャクリ ／ <kbd>R</kbd> 回収'; else t=isTouch?'アタリを待つ… ／ 「巻く」で少し寄せる ／ 「回収」':'アタリを待つ… ／ <kbd>←</kbd><kbd>→</kbd> で少し寄せる ／ <kbd>R</kbd> 回収'; }
+  else if(st==='fight') t=isTouch?'「巻く」連打　「アワセ」竿を立てる　「↓抑え」寝かせる　ドラグ±':'<kbd>←</kbd><kbd>→</kbd> 巻く　<kbd>↑</kbd> 竿を立てる　<kbd>↓</kbd> 寝かせる';
   else if(st==='landing') t=sim.landing.method==='net'?'タモ入れ中…':'取り込み中…';
   pr.innerHTML=t; pr.classList.toggle('hidden',!t);
   $('h-hint').textContent=(st==='fight'||st==='water')?sim.hint:'';
